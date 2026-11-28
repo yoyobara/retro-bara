@@ -16,6 +16,8 @@ embedded-storage.workspace = true
 
 embedded-sdmmc.workspace = true
 embedded-graphics.workspace = true
+embedded-layout.workspace = true
+embedded-text.workspace = true
 sha2.workspace = true
 serde.workspace = true
 toml.workspace = true
