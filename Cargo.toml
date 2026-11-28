@@ -1,9 +1,10 @@
 [workspace]
 resolver = "2"
-members = ["crates/board", "crates/launcher", "crates/retro"]
+members = ["crates/board", "crates/launcher", "crates/retro", "crates/games/demo"]
 
 [workspace.dependencies]
 board = { path = "crates/board" }
+retro = { path = "crates/retro" }
 
 esp-hal = { version = "~1.2.2", features = ["esp32s3", "log-04", "unstable"] }
 embedded-hal = "1.0.0"

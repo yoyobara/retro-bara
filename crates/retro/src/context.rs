@@ -1,3 +1,4 @@
+#[derive(Default)]
 pub struct Context {
     frame: u64,
 }
