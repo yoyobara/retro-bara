@@ -3,6 +3,12 @@ use embedded_graphics::{draw_target::DrawTarget, geometry::OriginDimensions};
 
 pub struct Gfx(BoardScreen);
 
+impl Gfx {
+    pub fn new(screen: BoardScreen) -> Self {
+        Self(screen)
+    }
+}
+
 impl OriginDimensions for Gfx {
     fn size(&self) -> embedded_graphics::prelude::Size {
         self.0.size()
