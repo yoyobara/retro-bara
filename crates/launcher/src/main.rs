@@ -8,6 +8,7 @@ mod games;
 mod meta;
 mod ui;
 
+use alloc::format;
 use alloc::string::ToString;
 use alloc::vec::Vec;
 
@@ -122,22 +123,16 @@ impl Launcher {
                 }
                 Ok(_) => ui::draw_message(
                     &mut self.screen,
-                    &[
-                        "No games",
-                        "Put games in /GAMES on the SD card",
-                        "Press any button to retry",
-                    ],
+                    "No games",
+                    "Put games in /GAMES on the SD card\nPress any button to retry",
                     false,
                 ),
                 Err(e) => {
                     error!("scanning SD card: {}", e.to_string());
                     ui::draw_message(
                         &mut self.screen,
-                        &[
-                            "SD card error",
-                            "Check the card is inserted",
-                            "Press any button to retry",
-                        ],
+                        "SD card error",
+                        "Check the card is inserted\nPress any button to retry",
                         true,
                     );
                 }
@@ -164,7 +159,10 @@ impl Launcher {
         ui::draw_header(&mut self.screen, self.selected, self.games.len());
     }
 
+    /// Draws the list from scratch. The row padding is never painted otherwise, so whatever the
+    /// previous screen (a game's last frame, the modal) left there would show through.
     fn draw_list(&mut self) {
+        ui::clear_screen(&mut self.screen);
         ui::draw_header(&mut self.screen, self.selected, self.games.len());
         self.draw_rows();
     }
@@ -212,11 +210,8 @@ impl Launcher {
             Ok(()) => esp_hal::system::software_reset(),
             Err(e) => {
                 error!("launching {}: {e:?}", game.id);
-                ui::draw_message(
-                    &mut self.screen,
-                    &["Launch failed", e.message(), "Press any button"],
-                    true,
-                );
+                let details = format!("{}\nPress any button", e.message());
+                ui::draw_message(&mut self.screen, "Launch failed", &details, true);
                 self.wait_for_press();
                 self.draw_list();
             }

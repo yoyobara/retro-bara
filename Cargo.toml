@@ -22,6 +22,8 @@ esp-backtrace = { version = "0.20.0", features = [
 esp-println = { version = "0.18.0", features = ["esp32s3", "log-04"] }
 embedded-graphics = "0.8"
 embedded-graphics-core = "0.4"
+embedded-layout = "0.4.2"
+embedded-text = "0.7.3"
 static_cell = "2.1.1"
 log = "0.4.27"
 critical-section = "1.2.0"
