@@ -14,7 +14,9 @@ use embedded_graphics::mono_font::ascii::{FONT_6X13, FONT_10X20};
 use embedded_graphics::mono_font::{MonoFont, MonoTextStyle, MonoTextStyleBuilder};
 use embedded_graphics::pixelcolor::raw::RawU16;
 use embedded_graphics::pixelcolor::{Rgb565, RgbColor as _, WebColors as _};
-use embedded_graphics::primitives::{Primitive as _, PrimitiveStyle, Rectangle};
+use embedded_graphics::primitives::{
+    Primitive as _, PrimitiveStyle, PrimitiveStyleBuilder, Rectangle, StrokeAlignment,
+};
 use embedded_graphics::text::{Baseline, LineHeight, Text};
 use embedded_layout::layout::linear::{FixedMargin, LinearLayout};
 use embedded_layout::prelude::*;
@@ -99,7 +101,14 @@ pub fn draw_row_label(screen: &mut BoardScreen, slot: usize, name: &str, selecte
     if selected {
         draw(
             screen,
-            area.into_styled(PrimitiveStyle::with_stroke(ACCENT, 2)),
+            // Inside, so the outline stays within `area` and the fill above erases it on deselect.
+            area.into_styled(
+                PrimitiveStyleBuilder::new()
+                    .stroke_color(ACCENT)
+                    .stroke_width(2)
+                    .stroke_alignment(StrokeAlignment::Inside)
+                    .build(),
+            ),
         );
     }
 
