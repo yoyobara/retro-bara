@@ -1319,6 +1319,19 @@ checksum = "63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69"
 [[package]]
 name = "retro"
 version = "0.1.0"
+dependencies = [
+ "board",
+ "embedded-graphics",
+ "embedded-sdmmc",
+ "embedded-storage",
+ "esp-alloc",
+ "esp-backtrace",
+ "esp-bootloader-esp-idf",
+ "esp-hal",
+ "esp-println",
+ "esp-storage",
+ "log",
+]
 
 [[package]]
 name = "riscv"
