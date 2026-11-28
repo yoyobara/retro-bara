@@ -47,6 +47,11 @@ const PANEL: Rgb565 = Rgb565::new(3, 6, 3);
 const ERROR: Rgb565 = Rgb565::CSS_TOMATO;
 const PLACEHOLDER: Rgb565 = Rgb565::CSS_DIM_GRAY;
 
+/// Blanks the whole screen, e.g. before drawing the list over another screen's leftovers.
+pub fn clear_screen(screen: &mut BoardScreen) {
+    screen.clear(BACKGROUND).unwrap();
+}
+
 pub fn draw_header(screen: &mut BoardScreen, selected: usize, total: usize) {
     fill(screen, HEADER, HIGHLIGHT);
     let content = inset(HEADER, 6, 0);

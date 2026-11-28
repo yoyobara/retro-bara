@@ -159,7 +159,10 @@ impl Launcher {
         ui::draw_header(&mut self.screen, self.selected, self.games.len());
     }
 
+    /// Draws the list from scratch. The row padding is never painted otherwise, so whatever the
+    /// previous screen (a game's last frame, the modal) left there would show through.
     fn draw_list(&mut self) {
+        ui::clear_screen(&mut self.screen);
         ui::draw_header(&mut self.screen, self.selected, self.games.len());
         self.draw_rows();
     }
