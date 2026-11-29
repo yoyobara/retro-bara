@@ -61,11 +61,20 @@ macro_rules! retro_game {
                 let mut game = <super::__RetroGame as Game>::init(&mut context);
                 let mut gfx = Gfx::new(board.screen);
 
+                let frame_time = esp_hal::time::Duration::from_micros(
+                    1_000_000 / <super::__RetroGame as Game>::FPS as u64,
+                );
+                let mut next = esp_hal::time::Instant::now() + frame_time;
+
                 loop {
                     game.update(&mut context);
                     game.draw(&mut gfx);
 
                     context.increment_frame();
+
+                    // Fixed-step pacing: advance the deadline by one frame so timing doesn't drift.
+                    while esp_hal::time::Instant::now() < next {}
+                    next += frame_time;
                 }
             }
         }
