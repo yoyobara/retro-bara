@@ -1,4 +1,4 @@
-//! `retroctl new`: scaffolding a game crate and adding it to the workspace.
+//! `retroctl new`: creating a standalone game project.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -8,20 +8,27 @@ use anyhow::{Context, Result, bail};
 
 use crate::format::{self, Meta};
 use crate::icon;
-use crate::workspace::Workspace;
+use crate::workspace::TARGET;
 
-/// Where `retroctl new` puts games, relative to the workspace root.
-pub const GAMES_PATH: &str = "crates/games";
+pub const RETRO_GIT: &str = "https://github.com/yoyobara/retro-bara";
+
+/// Where the new game gets the `retro` crate from.
+pub enum RetroSource {
+    Git(String),
+    Path(PathBuf),
+}
 
 pub struct NewGame {
     pub package: String,
+    pub dir: PathBuf,
     pub name: Option<String>,
     pub author: Option<String>,
     pub description: Option<String>,
+    pub retro: RetroSource,
 }
 
-pub fn create(ws: &Workspace, new: NewGame) -> Result<PathBuf> {
-    let package = new.package;
+pub fn create(new: NewGame) -> Result<()> {
+    let package = &new.package;
     let is_valid = package
         .bytes()
         .next()
@@ -32,55 +39,93 @@ pub fn create(ws: &Workspace, new: NewGame) -> Result<PathBuf> {
     if !is_valid {
         bail!("`{package}`: use lower-case letters, digits, `_` and `-`, starting with a letter");
     }
-    format::id_for_package(&package)?;
+    format::id_for_package(package)?;
     if matches!(
         package.as_str(),
-        "retro" | "board" | "launcher" | "test" | "core" | "std"
+        "retro" | "test" | "core" | "std" | "alloc"
     ) {
         bail!("`{package}` is reserved, pick another name");
     }
-    if ws.games.iter().any(|g| g.package == package) {
-        bail!("a game named `{package}` already exists");
-    }
 
-    let author = new.author.or_else(git_user_name);
     let meta = Meta {
-        name: new.name.unwrap_or_else(|| title_case(&package)),
+        name: new.name.clone().unwrap_or_else(|| title_case(package)),
         version: "0.1.0".into(),
-        author,
-        description: new.description,
+        author: new.author.clone().or_else(git_user_name),
+        description: new.description.clone(),
     };
     let problems = meta.problems();
     if !problems.is_empty() {
         bail!("{}", problems.join("\n"));
     }
 
-    let rel = format!("{GAMES_PATH}/{package}");
-    let dir = ws.root.join(&rel);
+    let dir = &new.dir;
     if dir.exists() {
         bail!("{} already exists", dir.display());
     }
-    fs::create_dir_all(dir.join("src"))?;
-    fs::write(dir.join("Cargo.toml"), cargo_toml(&package, &meta))?;
+    let retro_dep = match &new.retro {
+        RetroSource::Git(url) => format!("{{ git = {} }}", quote(url)),
+        RetroSource::Path(path) => {
+            let path = path
+                .canonicalize()
+                .with_context(|| format!("--retro-path {}", path.display()))?;
+            if !path.join("Cargo.toml").is_file() {
+                bail!("--retro-path {} has no Cargo.toml", path.display());
+            }
+            format!("{{ path = {} }}", quote(&path.to_string_lossy()))
+        }
+    };
+
+    fs::create_dir_all(dir.join("src")).with_context(|| format!("creating {}", dir.display()))?;
+    fs::create_dir_all(dir.join(".cargo"))?;
     fs::write(
-        dir.join("build.rs"),
-        "fn main() {\n    println!(\"cargo:rustc-link-arg=-Tlinkall.x\");\n}\n",
+        dir.join("Cargo.toml"),
+        cargo_toml(package, &meta, &retro_dep),
     )?;
-    fs::write(dir.join("src/main.rs"), main_rs(&package, &meta.name))?;
+    fs::write(dir.join("rust-toolchain.toml"), RUST_TOOLCHAIN)?;
+    fs::write(dir.join(".cargo/config.toml"), cargo_config())?;
+    fs::write(dir.join(".gitignore"), "/target\n/dist\n")?;
+    fs::write(dir.join("src/main.rs"), main_rs(package, &meta.name))?;
     icon::placeholder(&package.to_ascii_uppercase())
         .save(dir.join("icon.png"))
         .context("writing icon.png")?;
-
-    add_member(&ws.root, &rel)?;
-    Ok(dir)
+    git_init(dir);
+    Ok(())
 }
 
-fn cargo_toml(package: &str, meta: &Meta) -> String {
-    let quote = |s: &str| toml::Value::String(s.to_owned()).to_string();
+const RUST_TOOLCHAIN: &str = "\
+# The Xtensa toolchain, installed with `espup install`.
+[toolchain]
+channel = \"esp\"
+";
+
+fn cargo_config() -> String {
+    format!(
+        r#"[build]
+target = "{TARGET}"
+
+[target.{TARGET}]
+# `cargo run` flashes the game to the console's game slot and opens the serial monitor.
+runner = "retroctl flash"
+rustflags = [
+  "-C", "link-arg=-nostartfiles",
+  "-C", "link-arg=-Tlinkall.x",
+  "-Z", "stack-protector=all",
+]
+
+[unstable]
+build-std = ["alloc", "core"]
+
+[env]
+ESP_LOG = "info"
+"#
+    )
+}
+
+fn cargo_toml(package: &str, meta: &Meta, retro_dep: &str) -> String {
     let mut out = format!(
         "[package]\nname = \"{package}\"\nversion = {}\nedition = \"2024\"\n\n\
-         [dependencies]\nretro.workspace = true\n\n\
-         # Shown in the launcher; see GAME_FORMAT.md. The version comes from [package].\n\
+         [dependencies]\nretro = {retro_dep}\n\n\
+         # Shown in the launcher. The version comes from [package].\n\
          [package.metadata.retro]\nname = {}\n",
         quote(&meta.version),
         quote(&meta.name)
@@ -92,7 +137,18 @@ fn cargo_toml(package: &str, meta: &Meta) -> String {
         Some(d) => out += &format!("description = {}\n", quote(d)),
         None => out += "# description = \"Up to 128 characters, shown on the detail screen.\"\n",
     }
-    out += "icon = \"icon.png\"\n";
+    out += "icon = \"icon.png\"\n\n";
+    out += "\
+# Unoptimised builds are too big and slow for the console.
+[profile.dev]
+opt-level = \"s\"
+
+[profile.release]
+codegen-units = 1
+debug = 2
+lto = \"fat\"
+opt-level = \"s\"
+";
     out
 }
 
@@ -139,18 +195,23 @@ retro::retro_game!({ty});
     )
 }
 
-/// Appends `member` to `[workspace] members`, keeping the manifest's formatting.
-fn add_member(root: &Path, member: &str) -> Result<()> {
-    let path = root.join("Cargo.toml");
-    let mut doc: toml_edit::DocumentMut = fs::read_to_string(&path)?.parse()?;
-    let members = doc["workspace"]["members"]
-        .as_array_mut()
-        .context("[workspace] members is not an array")?;
-    if !members.iter().any(|m| m.as_str() == Some(member)) {
-        members.push(member);
+fn quote(s: &str) -> String {
+    toml::Value::String(s.to_owned()).to_string()
+}
+
+/// Like `cargo new`: start a repository unless the project is already inside one.
+fn git_init(dir: &Path) {
+    let inside_repo = Command::new("git")
+        .args(["rev-parse", "--is-inside-work-tree"])
+        .current_dir(dir)
+        .output()
+        .is_ok_and(|o| o.status.success());
+    if !inside_repo {
+        let _ = Command::new("git")
+            .args(["init", "--quiet"])
+            .current_dir(dir)
+            .status();
     }
-    fs::write(&path, doc.to_string())?;
-    Ok(())
 }
 
 fn git_user_name() -> Option<String> {
@@ -194,16 +255,25 @@ mod tests {
     }
 
     #[test]
-    fn manifest_parses() {
+    fn generated_files_parse() {
         let meta = Meta {
             name: "Snake \"2\"".into(),
             version: "0.1.0".into(),
             author: Some("A".into()),
             description: None,
         };
-        let table: toml::Table = cargo_toml("snake", &meta).parse().unwrap();
+        let dep = format!("{{ git = {} }}", quote(RETRO_GIT));
+        let table: toml::Table = cargo_toml("snake", &meta, &dep).parse().unwrap();
         let retro = &table["package"]["metadata"]["retro"];
         assert_eq!(retro["name"].as_str(), Some("Snake \"2\""));
         assert_eq!(retro["icon"].as_str(), Some("icon.png"));
+        assert_eq!(
+            table["dependencies"]["retro"]["git"].as_str(),
+            Some(RETRO_GIT)
+        );
+
+        let config: toml::Table = cargo_config().parse().unwrap();
+        assert_eq!(config["build"]["target"].as_str(), Some(TARGET));
+        let _: toml::Table = RUST_TOOLCHAIN.parse().unwrap();
     }
 }
