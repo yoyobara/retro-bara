@@ -5,3 +5,9 @@ edition = "2024"
 
 [dependencies]
 retro.workspace = true
+
+# Shown in the launcher; see GAME_FORMAT.md. The version comes from [package].
+[package.metadata.retro]
+name = "Demo"
+author = "Yotam Barak"
+description = "A square bouncing around the screen."

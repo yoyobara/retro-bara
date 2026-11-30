@@ -3,6 +3,10 @@
 This document describes how games must be laid out on the SD card so the launcher
 can list them, show them in the menu, and flash them into the `ota_0` partition.
 
+> You rarely need to build these files by hand. `retroctl package` produces them from a
+> game crate, `retroctl deploy <card>` copies them to a mounted card, and `retroctl check`
+> validates a card against the rules below. See [`crates/retroctl`](crates/retroctl/README.md).
+
 ## Card layout
 
 The card must be formatted as **FAT16 or FAT32** (MBR partition table, first partition).

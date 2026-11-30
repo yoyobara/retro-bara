@@ -3,10 +3,9 @@ include = ["esp-config.toml"]
 
 [target.xtensa-esp32s3-none-elf]
 runner = "scripts/flash.sh"
-
-[build]
 rustflags = ["-C", "link-arg=-nostartfiles", "-Z", "stack-protector=all"]
 
+[build]
 target = "xtensa-esp32s3-none-elf"
 
 [unstable]

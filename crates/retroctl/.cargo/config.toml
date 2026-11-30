@@ -1,0 +1,4 @@
+# `retroctl` runs on the host, not the console. Cargo merges this with the repo root's
+# config, so override its `build.target` (xtensa) with the machine we're building on.
+[build]
+target = "host-tuple"

@@ -1,0 +1,22 @@
+[package]
+name = "retroctl"
+version = "0.1.0"
+edition = "2024"
+description = "Project tool for retro games: create, build, flash, package and deploy to the SD card."
+
+# A host tool, kept out of the firmware workspace (which builds for xtensa with build-std).
+[workspace]
+
+[[bin]]
+name = "retroctl"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1.0"
+clap = { version = "4.6", features = ["derive"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.11"
+toml = "1.2"
+toml_edit = "0.25"
