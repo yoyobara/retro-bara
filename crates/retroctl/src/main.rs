@@ -3,26 +3,26 @@
 mod check;
 mod flash;
 mod format;
+mod game;
 mod icon;
 mod new;
 mod package;
-mod workspace;
 
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 use anyhow::{Context, Result, bail};
-use clap::{Args, Parser, Subcommand};
+use clap::{Parser, Subcommand};
 
-use crate::workspace::Workspace;
+use crate::game::Game;
 
+/// Create, build, flash, package and deploy a retro game.
+///
+/// Except for `new`, `flash` and `check <PATH>`, commands work on the game in the
+/// current directory.
 #[derive(Parser)]
-#[command(
-    name = "retroctl",
-    version,
-    about = "Create, build, flash, package and deploy retro games"
-)]
+#[command(name = "retroctl", version)]
 struct Cli {
     #[command(subcommand)]
     command: Cmd,
@@ -52,20 +52,14 @@ enum Cmd {
         #[arg(long, conflicts_with = "retro_git")]
         retro_path: Option<PathBuf>,
     },
-    /// List the games in this project and their launcher metadata
-    List,
-    /// Build games
+    /// Build the game
     Build {
-        #[command(flatten)]
-        games: GameArgs,
         /// Build the debug profile instead of release
         #[arg(long)]
         debug: bool,
     },
-    /// Build a game, flash it to the console over USB and open the serial monitor
+    /// Build the game, flash it to the console over USB and open the serial monitor
     Run {
-        /// Game to run (default: the one in the current directory, or the only one)
-        game: Option<String>,
         /// Run the debug profile instead of release
         #[arg(long)]
         debug: bool,
@@ -81,35 +75,22 @@ enum Cmd {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         espflash_args: Vec<OsString>,
     },
-    /// Build games into <OUT>/GAMES/<ID>/, ready to copy to the SD card
+    /// Build the game into <OUT>/GAMES/<ID>/, ready to copy to the SD card
     Package {
-        #[command(flatten)]
-        games: GameArgs,
-        /// Output directory (default: <project>/dist)
+        /// Output directory (default: ./dist in the game)
         #[arg(long, short)]
         out: Option<PathBuf>,
     },
-    /// Package games and copy them onto a mounted SD card
+    /// Package the game and copy it onto a mounted SD card
     Deploy {
         /// Mount point of the SD card
         card: PathBuf,
-        #[command(flatten)]
-        games: GameArgs,
     },
     /// Check packaged games (a card, dist/ or one game directory) against the launcher's rules
     Check {
-        /// Default: <project>/dist
+        /// Default: the game's dist/
         path: Option<PathBuf>,
     },
-}
-
-#[derive(Args)]
-struct GameArgs {
-    /// Games to use (default: the one in the current directory, or the only one)
-    games: Vec<String>,
-    /// Use every game in the project
-    #[arg(long, conflicts_with = "games")]
-    all: bool,
 }
 
 fn main() -> ExitCode {
@@ -124,7 +105,7 @@ fn main() -> ExitCode {
 
 fn run(cli: Cli) -> Result<ExitCode> {
     let cwd = std::env::current_dir()?;
-    let ws = || Workspace::load(&cwd);
+    let game = || Game::load(&cwd);
 
     match cli.command {
         Cmd::New {
@@ -138,7 +119,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
         } => {
             let dir = path.unwrap_or_else(|| cwd.join(&package));
             new::create(new::NewGame {
-                package: package.clone(),
+                package,
                 dir: dir.clone(),
                 name,
                 author,
@@ -153,79 +134,40 @@ fn run(cli: Cli) -> Result<ExitCode> {
             println!("  retroctl run        flash it over USB");
             println!("  retroctl package    build it for the SD card");
         }
-        Cmd::List => {
-            let ws = ws()?;
-            if ws.games.is_empty() {
-                println!("No games here. Create one with `retroctl new <name>`.");
-            }
-            for game in &ws.games {
-                let meta = game.meta();
-                let id = game.id().unwrap_or_else(|_| "(bad id)".into());
-                let dir = game.dir.strip_prefix(&ws.root).unwrap_or(&game.dir);
-                let dir = if dir.as_os_str().is_empty() {
-                    ".".into()
-                } else {
-                    dir.display().to_string()
-                };
-                println!("{id:<8}  {:<24}  {:<8}  {dir}", meta.name, meta.version);
-                for problem in meta.problems() {
-                    println!("    error: {problem}");
-                }
-                if game.retro.icon.is_none() {
-                    println!("    warning: no icon set, packaging uses a placeholder");
-                } else if let Some(icon) = game.icon_path().filter(|p| !p.is_file()) {
-                    println!("    error: icon {} doesn't exist", icon.display());
-                }
-            }
-        }
-        Cmd::Build { games, debug } => {
-            let ws = ws()?;
-            let games = ws.select(&games.games, games.all, &cwd)?;
-            package::build(&ws, &games, !debug)?;
-        }
+        Cmd::Build { debug } => package::build(&game()?, !debug)?,
         Cmd::Run {
-            game,
             debug,
             espflash_args,
         } => {
-            let ws = ws()?;
-            let names: Vec<String> = game.into_iter().collect();
-            let game = ws.select(&names, false, &cwd)?[0];
-            package::build(&ws, &[game], !debug)?;
-            flash::flash(&game.elf(&ws, !debug), &espflash_args)?;
+            let game = game()?;
+            package::build(&game, !debug)?;
+            flash::flash(&game.elf(!debug), &espflash_args)?;
         }
         Cmd::Flash { elf, espflash_args } => flash::flash(&elf, &espflash_args)?,
-        Cmd::Package { games, out } => {
-            let ws = ws()?;
-            let games = ws.select(&games.games, games.all, &cwd)?;
-            let out = out.unwrap_or_else(|| ws.root.join("dist"));
-            package::build(&ws, &games, true)?;
-            for game in games {
-                let dir = package::package(&ws, game, &out)?;
-                println!("Packaged {} -> {}", game.package, dir.display());
-            }
+        Cmd::Package { out } => {
+            let game = game()?;
+            let out = out.unwrap_or_else(|| game.dist_dir());
+            package::build(&game, true)?;
+            let dir = package::package(&game, &out)?;
+            println!("Packaged {} -> {}", game.package, dir.display());
             println!(
                 "Copy {} to the root of the SD card.",
                 out.join(format::GAMES_DIR).display()
             );
         }
-        Cmd::Deploy { card, games } => {
+        Cmd::Deploy { card } => {
             if !card.is_dir() {
                 bail!(
                     "{} is not a directory; is the card mounted?",
                     card.display()
                 );
             }
-            let ws = ws()?;
-            let games = ws.select(&games.games, games.all, &cwd)?;
-            let out = ws.root.join("dist");
-            package::build(&ws, &games, true)?;
-            for game in games {
-                let packaged = package::package(&ws, game, &out)?;
-                let dest = package::deploy(&packaged, &card)?;
-                println!("Deployed {} -> {}", game.package, dest.display());
-            }
-            if check::check_path(&card)? > 0 {
+            let game = game()?;
+            package::build(&game, true)?;
+            let packaged = package::package(&game, &game.dist_dir())?;
+            let dest = package::deploy(&packaged, &card)?;
+            println!("Deployed {} -> {}", game.package, dest.display());
+            if check::check_path(&dest)? > 0 {
                 return Ok(ExitCode::FAILURE);
             }
             println!("Done. Unmount the card before removing it.");
@@ -233,10 +175,9 @@ fn run(cli: Cli) -> Result<ExitCode> {
         Cmd::Check { path } => {
             let path = match path {
                 Some(path) => path,
-                None => ws()
+                None => game()
                     .context("pass the path of a card or a packaged game")?
-                    .root
-                    .join("dist"),
+                    .dist_dir(),
             };
             if check::check_path(&path)? > 0 {
                 return Ok(ExitCode::FAILURE);

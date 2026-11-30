@@ -7,24 +7,21 @@ use std::process::Command;
 use anyhow::{Context, Result, bail};
 
 use crate::format::{self, BIN_FILE, GAMES_DIR, ICON_FILE, IMAGE_MAGIC, MAX_BIN_LEN, META_FILE};
+use crate::game::Game;
 use crate::icon;
-use crate::workspace::{Game, Workspace};
 
-pub fn build(ws: &Workspace, games: &[&Game], release: bool) -> Result<()> {
-    let mut cmd = ws.cargo();
-    cmd.arg("build");
+pub fn build(game: &Game, release: bool) -> Result<()> {
+    let mut cmd = game.cargo();
+    cmd.args(["build", "-p", &game.package]);
     if release {
         cmd.arg("--release");
-    }
-    for game in games {
-        cmd.args(["-p", &game.package]);
     }
     run(&mut cmd, "cargo build")
 }
 
 /// Builds `game` and writes `out/GAMES/<ID>/{GAME.TOM,GAME.BIN,ICON.RAW}`. Returns that directory.
 /// Expects `build` to have been run for it in release mode.
-pub fn package(ws: &Workspace, game: &Game, out: &Path) -> Result<PathBuf> {
+pub fn package(game: &Game, out: &Path) -> Result<PathBuf> {
     let id = game.id()?;
     let meta = game.meta();
     let problems = meta.problems();
@@ -41,7 +38,7 @@ pub fn package(ws: &Workspace, game: &Game, out: &Path) -> Result<PathBuf> {
     fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
 
     // GAME.BIN
-    let elf = game.elf(ws, true);
+    let elf = game.elf(true);
     if !elf.is_file() {
         bail!("{} doesn't exist, build it first", elf.display());
     }

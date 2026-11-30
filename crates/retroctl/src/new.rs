@@ -7,8 +7,8 @@ use std::process::Command;
 use anyhow::{Context, Result, bail};
 
 use crate::format::{self, Meta};
+use crate::game::TARGET;
 use crate::icon;
-use crate::workspace::TARGET;
 
 pub const RETRO_GIT: &str = "https://github.com/yoyobara/retro-bara";
 

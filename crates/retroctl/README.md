@@ -1,13 +1,20 @@
 # `retroctl`: project tool for retro games
 
-Create, build, flash, package and deploy games for the retro console. It works on
-any cargo project whose packages depend on the `retro` crate, whether that's a
-standalone game or a workspace with several games.
+Create, build, flash, package and deploy games for the retro console. A game is a
+cargo package that depends on the `retro` crate; `retroctl` works on the one whose
+`Cargo.toml` is nearest to the current directory.
 
 ## Install
 
 ```sh
 cargo install --git https://github.com/yoyobara/retro-bara retroctl
+```
+
+From a checkout of this repo, install from the crate's own directory (run from the repo
+root, cargo would pick up the console's toolchain and build settings and fail):
+
+```sh
+cd crates/retroctl && cargo install --path .
 ```
 
 Building and flashing games also needs:
@@ -39,19 +46,17 @@ or `--retro-git <url>` to use a fork.
 
 ## Commands
 
-When a command takes a game, it defaults to the game in the current directory, or
-to the only game in the project. `--all` selects every game.
-
 | Command                          | What it does                                                                 |
 | -------------------------------- | ---------------------------------------------------------------------------- |
 | `retroctl new <pkg>`             | Creates `./<pkg>/` (or `--path`). Options: `--name`, `--author`, `--description`, `--retro-git`, `--retro-path` |
-| `retroctl list`                  | Lists the games with their id, launcher name and version, and flags any problems with their metadata |
-| `retroctl build [games]`         | Runs `cargo build --release` for the selected games (`--debug` builds the debug profile instead) |
-| `retroctl run [game] [-- args]`  | Builds the game, flashes it to the console's game slot (`ota_0`) and opens the monitor |
+| `retroctl build`                 | Runs `cargo build --release` (`--debug` builds the debug profile instead)     |
+| `retroctl run [-- args]`         | Builds the game, flashes it to the console's game slot (`ota_0`) and opens the monitor |
 | `retroctl flash <elf> [args]`    | Flashes an already built ELF; this is the cargo runner in new projects       |
-| `retroctl package [games]`       | Writes `dist/GAMES/<ID>/{GAME.TOM,GAME.BIN,ICON.RAW}` (change the output folder with `-o`) |
-| `retroctl deploy <card> [games]` | Packages the games, copies them to `<card>/GAMES/`, then checks the card     |
+| `retroctl package`               | Writes `dist/GAMES/<ID>/{GAME.TOM,GAME.BIN,ICON.RAW}` (change the output folder with `-o`) |
+| `retroctl deploy <card>`         | Packages the game, copies it to `<card>/GAMES/<ID>/`, then checks it          |
 | `retroctl check [path]`          | Checks a card, a `dist/` folder or one game folder against the launcher's rules |
+
+`new`, `flash` and `check <path>` work anywhere; the others need to run inside a game.
 
 Flashing writes only `ota_0`, so the launcher in `factory` stays installed.
 `deploy` only overwrites the three game files, so a game's `SAVE.DAT` and any
