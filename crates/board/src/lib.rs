@@ -42,14 +42,14 @@ impl Board {
     /// Panics if called more than once.
     pub fn new(peripherals: Peripherals) -> Self {
         let buttons = Buttons::new(
-            peripherals.GPIO4,
-            peripherals.GPIO5,
-            peripherals.GPIO6,
-            peripherals.GPIO7,
-            peripherals.GPIO15,
-            peripherals.GPIO16,
-            peripherals.GPIO17,
-            peripherals.GPIO18,
+            peripherals.GPIO16, // left
+            peripherals.GPIO15, // up
+            peripherals.GPIO18, // down
+            peripherals.GPIO17, // right
+            peripherals.GPIO6,  // a
+            peripherals.GPIO7,  // b
+            peripherals.GPIO4,  // start
+            peripherals.GPIO5,  // select
         );
 
         // SD cards release MISO between bytes; pull it up so idle reads as 0xFF instead of floating.
