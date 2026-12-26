@@ -42,7 +42,7 @@ impl Board {
     /// Panics if called more than once.
     pub fn new(peripherals: Peripherals) -> Self {
         let buttons = Buttons::new(
-            peripherals.GPIO33,
+            peripherals.GPIO21,
             peripherals.GPIO39,
             peripherals.GPIO38,
             peripherals.GPIO40,
