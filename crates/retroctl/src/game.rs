@@ -30,6 +30,7 @@ pub struct RetroMetadata {
     pub author: Option<String>,
     pub description: Option<String>,
     pub icon: Option<PathBuf>,
+    pub banner: Option<PathBuf>,
 }
 
 impl Game {
@@ -117,6 +118,10 @@ impl Game {
 
     pub fn icon_path(&self) -> Option<PathBuf> {
         self.retro.icon.as_ref().map(|icon| self.dir.join(icon))
+    }
+
+    pub fn banner_path(&self) -> Option<PathBuf> {
+        self.retro.banner.as_ref().map(|b| self.dir.join(b))
     }
 
     pub fn elf(&self, release: bool) -> PathBuf {

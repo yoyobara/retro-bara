@@ -17,11 +17,16 @@ pub const IMAGE_MAGIC: u8 = 0xE9;
 
 pub const ICON_SIZE: u32 = 64;
 pub const ICON_LEN: usize = (ICON_SIZE * ICON_SIZE * 2) as usize;
+pub const BANNER_WIDTH: u32 = 160;
+pub const BANNER_HEIGHT: u32 = 120;
+pub const BANNER_LEN: usize = (BANNER_WIDTH * BANNER_HEIGHT * 2) as usize;
 
 pub const GAMES_DIR: &str = "GAMES";
 pub const META_FILE: &str = "GAME.TOM";
 pub const BIN_FILE: &str = "GAME.BIN";
 pub const ICON_FILE: &str = "ICON.RAW";
+/// Optional, unlike the others.
+pub const BANNER_FILE: &str = "BANNER.RAW";
 
 /// The fields of `GAME.TOM`, minus `format` and `sha256`.
 #[derive(Debug, Clone)]

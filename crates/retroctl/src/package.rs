@@ -6,7 +6,10 @@ use std::process::Command;
 
 use anyhow::{Context, Result, bail};
 
-use crate::format::{self, BIN_FILE, GAMES_DIR, ICON_FILE, IMAGE_MAGIC, MAX_BIN_LEN, META_FILE};
+use crate::format::{
+    self, BANNER_FILE, BANNER_HEIGHT, BANNER_WIDTH, BIN_FILE, GAMES_DIR, ICON_FILE, ICON_SIZE,
+    IMAGE_MAGIC, MAX_BIN_LEN, META_FILE,
+};
 use crate::game::Game;
 use crate::icon;
 
@@ -19,7 +22,8 @@ pub fn build(game: &Game, release: bool) -> Result<()> {
     run(&mut cmd, "cargo build")
 }
 
-/// Builds `game` and writes `out/GAMES/<ID>/{GAME.TOM,GAME.BIN,ICON.RAW}`. Returns that directory.
+/// Builds `game` and writes `out/GAMES/<ID>/{GAME.TOM,GAME.BIN,ICON.RAW}`, and `BANNER.RAW` if it
+/// has a banner. Returns that directory.
 /// Expects `build` to have been run for it in release mode.
 pub fn package(game: &Game, out: &Path) -> Result<PathBuf> {
     let id = game.id()?;
@@ -76,7 +80,7 @@ pub fn package(game: &Game, out: &Path) -> Result<PathBuf> {
 
     // ICON.RAW
     let raw = match game.icon_path() {
-        Some(path) => icon::from_file(&path)?,
+        Some(path) => icon::from_file(&path, ICON_SIZE, ICON_SIZE)?,
         None => {
             eprintln!(
                 "warning: {} has no `icon` in [package.metadata.retro], using a placeholder",
@@ -86,6 +90,18 @@ pub fn package(game: &Game, out: &Path) -> Result<PathBuf> {
         }
     };
     fs::write(dir.join(ICON_FILE), raw)?;
+
+    // BANNER.RAW
+    let banner = dir.join(BANNER_FILE);
+    match game.banner_path() {
+        Some(path) => {
+            let raw = icon::from_file(&path, BANNER_WIDTH, BANNER_HEIGHT)?;
+            fs::write(banner, raw)?;
+        }
+        // Left over from when the game had one.
+        None if banner.exists() => fs::remove_file(banner)?,
+        None => {}
+    }
 
     Ok(dir)
 }
@@ -97,7 +113,17 @@ pub fn deploy(packaged: &Path, card: &Path) -> Result<PathBuf> {
     fs::create_dir_all(&dest).with_context(|| format!("creating {}", dest.display()))?;
     // GAME.BIN goes last: a card pulled out halfway then fails the sha256 check instead of
     // pairing a new binary with stale metadata the launcher would trust.
-    for file in [META_FILE, ICON_FILE, BIN_FILE] {
+    for file in [META_FILE, ICON_FILE, BANNER_FILE, BIN_FILE] {
+        if file == BANNER_FILE && !packaged.join(file).exists() {
+            // Someone may have put it there by hand, so don't delete it.
+            if dest.join(file).exists() {
+                eprintln!(
+                    "warning: the game has no `banner`, but the launcher will show the existing {}",
+                    dest.join(file).display()
+                );
+            }
+            continue;
+        }
         let to = dest.join(file);
         fs::copy(packaged.join(file), &to).with_context(|| format!("writing {}", to.display()))?;
         fs::File::open(&to)?.sync_all()?;
@@ -111,4 +137,36 @@ pub fn run(cmd: &mut Command, what: &str) -> Result<()> {
         bail!("{what} failed ({status})");
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn deploys_the_banner_if_there_is_one() {
+        let root = std::env::temp_dir().join(format!("retroctl-deploy-{}", std::process::id()));
+        let packaged = root.join("DEMO");
+        let card = root.join("card");
+        fs::create_dir_all(&packaged).unwrap();
+        fs::create_dir_all(&card).unwrap();
+        for file in [META_FILE, ICON_FILE, BIN_FILE] {
+            fs::write(packaged.join(file), file).unwrap();
+        }
+
+        let dest = deploy(&packaged, &card).unwrap();
+        assert!(dest.join(BIN_FILE).exists());
+        assert!(!dest.join(BANNER_FILE).exists());
+
+        fs::write(packaged.join(BANNER_FILE), "new").unwrap();
+        deploy(&packaged, &card).unwrap();
+        assert_eq!(fs::read(dest.join(BANNER_FILE)).unwrap(), b"new");
+
+        // A banner that's only on the card is kept.
+        fs::remove_file(packaged.join(BANNER_FILE)).unwrap();
+        deploy(&packaged, &card).unwrap();
+        assert!(dest.join(BANNER_FILE).exists());
+
+        fs::remove_dir_all(&root).unwrap();
+    }
 }

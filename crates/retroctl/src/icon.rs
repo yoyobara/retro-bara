@@ -1,28 +1,28 @@
-//! `ICON.RAW`: 64×64 RGB565 big-endian, see `GAME_FORMAT.md`.
+//! `ICON.RAW` (64×64) and `BANNER.RAW` (160×120): RGB565 big-endian, see `GAME_FORMAT.md`.
 
 use std::path::Path;
 
 use anyhow::{Context, Result};
 use image::{Rgb, RgbImage, imageops::FilterType};
 
-use crate::format::{ICON_LEN, ICON_SIZE};
+use crate::format::ICON_SIZE;
 
-/// Loads an image file and converts it to `ICON.RAW` bytes.
-/// Transparent pixels are drawn over black, the menu background.
-pub fn from_file(path: &Path) -> Result<Vec<u8>> {
-    let img = image::open(path).with_context(|| format!("reading icon {}", path.display()))?;
-    if img.width() != ICON_SIZE || img.height() != ICON_SIZE {
+/// Loads an image file and converts it to raw pixels of the given size.
+/// Transparent pixels are drawn over black.
+pub fn from_file(path: &Path, width: u32, height: u32) -> Result<Vec<u8>> {
+    let img = image::open(path).with_context(|| format!("reading image {}", path.display()))?;
+    if img.width() != width || img.height() != height {
         eprintln!(
-            "warning: {} is {}x{}, scaling it to {ICON_SIZE}x{ICON_SIZE}",
+            "warning: {} is {}x{}, scaling it to {width}x{height}",
             path.display(),
             img.width(),
             img.height()
         );
     }
     let img = img
-        .resize_exact(ICON_SIZE, ICON_SIZE, FilterType::Nearest)
+        .resize_exact(width, height, FilterType::Nearest)
         .into_rgba8();
-    let rgb = RgbImage::from_fn(ICON_SIZE, ICON_SIZE, |x, y| {
+    let rgb = RgbImage::from_fn(width, height, |x, y| {
         let [r, g, b, a] = img.get_pixel(x, y).0;
         let over_black = |c: u8| (c as u16 * a as u16 / 255) as u8;
         Rgb([over_black(r), over_black(g), over_black(b)])
@@ -31,7 +31,7 @@ pub fn from_file(path: &Path) -> Result<Vec<u8>> {
 }
 
 pub fn to_raw(img: &RgbImage) -> Vec<u8> {
-    let mut out = Vec::with_capacity(ICON_LEN);
+    let mut out = Vec::with_capacity((img.width() * img.height() * 2) as usize);
     for &Rgb([r, g, b]) in img.pixels() {
         let px = ((r as u16 >> 3) << 11) | ((g as u16 >> 2) << 5) | (b as u16 >> 3);
         out.extend_from_slice(&px.to_be_bytes());
@@ -76,6 +76,7 @@ fn hsv(h: f32, s: f32, v: f32) -> Rgb<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::format::{BANNER_HEIGHT, BANNER_LEN, BANNER_WIDTH, ICON_LEN};
 
     #[test]
     fn raw_is_rgb565_be() {
@@ -86,5 +87,18 @@ mod tests {
         assert_eq!(raw.len(), ICON_LEN);
         assert_eq!(&raw[..4], &[0xF8, 0x00, 0x00, 0x1F]);
         assert_eq!(to_raw(&placeholder("DEMO")).len(), ICON_LEN);
+    }
+
+    #[test]
+    fn scales_to_the_requested_size() {
+        let path = std::env::temp_dir().join(format!("retroctl-test-{}.png", std::process::id()));
+        RgbImage::from_pixel(32, 24, Rgb([255, 0, 0]))
+            .save(&path)
+            .unwrap();
+        let raw = from_file(&path, BANNER_WIDTH, BANNER_HEIGHT);
+        std::fs::remove_file(&path).unwrap();
+        let raw = raw.unwrap();
+        assert_eq!(raw.len(), BANNER_LEN);
+        assert!(raw.chunks(2).all(|px| px == [0xF8, 0x00]));
     }
 }
