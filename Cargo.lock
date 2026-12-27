@@ -523,27 +523,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "embedded-layout"
-version = "0.4.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9a90553247f2b05c59ac7894ea13d830636c2b1203fa03bff400eddbd1fa9f52"
-dependencies = [
- "embedded-graphics",
- "embedded-layout-macros",
-]
-
-[[package]]
-name = "embedded-layout-macros"
-version = "0.3.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4f6e621fe4c7e05b695274b722dc0a60bacd1c8696b58191baa0154713d52400"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
 name = "embedded-sdmmc"
 version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1149,7 +1128,6 @@ version = "0.1.0"
 dependencies = [
  "board",
  "embedded-graphics",
- "embedded-layout",
  "embedded-sdmmc",
  "embedded-storage",
  "embedded-text",
@@ -1162,6 +1140,7 @@ dependencies = [
  "log",
  "serde",
  "sha2",
+ "static_cell",
  "toml",
 ]
 
