@@ -124,6 +124,8 @@ ESP_LOG = "info"
 fn cargo_toml(package: &str, meta: &Meta, retro_dep: &str) -> String {
     let mut out = format!(
         "[package]\nname = \"{package}\"\nversion = {}\nedition = \"2024\"\n\n\
+         # There is no `test` crate for the console's target, so the binary has no test harness.\n\
+         [[bin]]\nname = \"{package}\"\npath = \"src/main.rs\"\ntest = false\nbench = false\n\n\
          [dependencies]\nretro = {retro_dep}\n\n\
          # Shown in the launcher. The version comes from [package].\n\
          [package.metadata.retro]\nname = {}\n",
@@ -267,6 +269,9 @@ mod tests {
         let retro = &table["package"]["metadata"]["retro"];
         assert_eq!(retro["name"].as_str(), Some("Snake \"2\""));
         assert_eq!(retro["icon"].as_str(), Some("icon.png"));
+        let bin = &table["bin"][0];
+        assert_eq!(bin["name"].as_str(), Some("snake"));
+        assert_eq!(bin["test"].as_bool(), Some(false));
         assert_eq!(
             table["dependencies"]["retro"]["git"].as_str(),
             Some(RETRO_GIT)
