@@ -6,7 +6,7 @@ mod screen;
 
 use core::cell::RefCell;
 
-use embedded_sdmmc::SdCard;
+use embedded_sdmmc::{SdCard, SdCardError};
 use esp_hal::delay::Delay;
 use esp_hal::dma_tx_buffer;
 use esp_hal::gpio::{Input, InputConfig, Level, Output, OutputConfig, OutputPin, Pull};
@@ -86,14 +86,29 @@ impl Board {
     }
 }
 
+/// Must run before the screen's first command: until the card is in SPI mode, it reads commands
+/// whatever its CS. The rest of the initialization is left to [`mount_sd_card`], because it takes
+/// seconds to time out when there's no card, and the screen would stay blank meanwhile.
 fn init_sd_card(bus: SharedBus, cs: Output<'static>) -> BoardSdCard {
     let sd_card = SdCard::new(SdDevice::new(bus, cs), Delay::new());
-    match sd_card.num_bytes() {
-        Ok(bytes) => info!("SD card: {} MiB", bytes / (1024 * 1024)),
-        Err(e) => warn!("SD card init failed: {e:?}"),
+    if !sd_card.spi(SdDevice::reset) {
+        warn!("no SD card");
     }
-    bus.borrow_mut().speed_up_sd();
     sd_card
+}
+
+/// Initializes the SD card from scratch, so it can also be one inserted or swapped since. Returns
+/// its size in bytes. Fails quickly when there's no card.
+pub fn mount_sd_card(sd_card: &BoardSdCard) -> Result<u64, SdCardError> {
+    sd_card.mark_card_uninit();
+    sd_card.spi(SdDevice::slow_down);
+    if !sd_card.spi(SdDevice::reset) {
+        return Err(SdCardError::CardNotFound);
+    }
+    let bytes = sd_card.num_bytes()?;
+    sd_card.spi(SdDevice::speed_up);
+    info!("SD card: {} MiB", bytes / (1024 * 1024));
+    Ok(bytes)
 }
 
 fn init_screen(

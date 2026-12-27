@@ -23,6 +23,15 @@ const SD_INIT_FREQUENCY: Rate = Rate::from_khz(400);
 /// Lower this if the screen shows garbage: long or loose wires may not keep up.
 const SCREEN_FREQUENCY: Rate = Rate::from_mhz(40);
 
+/// CMD0, which resets the card into SPI mode when its CS is low.
+const CMD0: [u8; 6] = [0x40, 0, 0, 0, 0, 0x95];
+/// The card's R1 response to CMD0.
+const R1_IDLE: u8 = 0x01;
+/// A card answers a command within 8 bytes.
+const MAX_RESPONSE_DELAY: usize = 8;
+/// A card may not answer the first CMD0 right after power-up.
+const RESET_ATTEMPTS: usize = 10;
+
 /// Size of each of the two pixel buffers: 12 full rows of the screen.
 pub const PIXEL_BUFFER_LEN: usize = 320 * 12 * 2;
 /// Shorter pixel runs aren't worth setting up DMA for; they fit in the SPI peripheral's FIFO.
@@ -69,11 +78,6 @@ impl Bus {
             sd_frequency: SD_INIT_FREQUENCY,
             frequency: SD_INIT_FREQUENCY,
         }
-    }
-
-    /// To be called when the SD card is initialized.
-    pub fn speed_up_sd(&mut self) {
-        self.sd_frequency = SD_FREQUENCY;
     }
 
     /// Waits until all pixels are sent.
@@ -188,6 +192,45 @@ impl SdDevice {
     pub fn new(bus: SharedBus, cs: Output<'static>) -> Self {
         let device = RefCellDevice::new(bus, cs, Delay::new()).unwrap();
         Self { bus, device }
+    }
+
+    /// Talks to the card slowly enough to initialize it, until [`Self::speed_up`].
+    pub fn slow_down(&mut self) {
+        self.bus.borrow_mut().sd_frequency = SD_INIT_FREQUENCY;
+    }
+
+    /// To be called when the card is initialized.
+    pub fn speed_up(&mut self) {
+        self.bus.borrow_mut().sd_frequency = SD_FREQUENCY;
+    }
+
+    /// Puts the card in SPI mode, so it ignores the bus while deselected. Returns whether a card
+    /// answered. Quick when there's no card, unlike embedded-sdmmc's own initialization.
+    pub fn reset(&mut self) -> bool {
+        let delay = Delay::new();
+        for _ in 0..RESET_ATTEMPTS {
+            {
+                // At least 74 clocks with CS high, to wake the card up.
+                let mut bus = self.bus.borrow_mut();
+                bus.select_sd();
+                if bus.write(&[0xFF; 10]).is_err() {
+                    return false;
+                }
+            }
+            let mut response = [0xFF; MAX_RESPONSE_DELAY];
+            let answered = self
+                .transaction(&mut [
+                    Operation::Write(&CMD0),
+                    Operation::TransferInPlace(&mut response),
+                ])
+                .is_ok()
+                && response.iter().find(|&&byte| byte & 0x80 == 0) == Some(&R1_IDLE);
+            if answered {
+                return true;
+            }
+            delay.delay_millis(1);
+        }
+        false
     }
 }
 
