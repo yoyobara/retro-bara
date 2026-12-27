@@ -110,7 +110,7 @@ impl Buttons {
         select: impl InputPin + 'static,
     ) -> Self {
         let config = InputConfig::default().with_pull(Pull::Up);
-        Self {
+        let mut buttons = Self {
             inputs: [
                 Input::new(left, config),
                 Input::new(up, config),
@@ -122,7 +122,11 @@ impl Buttons {
                 Input::new(select, config),
             ],
             prev: ButtonState::NONE,
-        }
+        };
+        // Buttons already down at boot (such as the exit combo, still held through the reset
+        // into the launcher) only count as pressed once they're released and pressed again.
+        buttons.prev = buttons.read();
+        buttons
     }
 
     /// Samples the buttons without affecting [`Buttons::update`]'s edge detection.

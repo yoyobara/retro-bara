@@ -123,7 +123,12 @@ impl Launcher {
     fn load_games(&mut self) {
         loop {
             self.ui.show_splash();
-            let notice = match games::scan(&self.fs) {
+            let scanned = self
+                .fs
+                .device(|sd_card| board::mount_sd_card(sd_card))
+                .map_err(FsError::DeviceError)
+                .and_then(|_| games::scan(&self.fs));
+            let notice = match scanned {
                 Ok(games) if !games.is_empty() => {
                     info!("{} games found", games.len());
                     self.carousel.games = games;
