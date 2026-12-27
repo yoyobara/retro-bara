@@ -37,7 +37,7 @@ impl Game for Snake {
     const FPS: u32 = 30;                          // default 30
     fn init(ctx: &mut Context) -> Self { … }       // can call ctx.save().load(..)
     fn update(&mut self, ctx: &mut Context) { … }  // ctx.input().pressed(Button::A), ctx.frame(), ctx.save()
-    fn draw(&mut self, gfx: &mut Gfx) { … }        // gfx: DrawTarget<Color = Rgb565>, 240×320
+    fn draw(&mut self, gfx: &mut Gfx) { … }        // gfx: DrawTarget<Color = Rgb565>, 320×240
 }
 
 retro::game!(Snake);   // optional: retro::game!(Snake, heap = 96 * 1024);
@@ -69,8 +69,8 @@ Move `-Tlinkall.x` from `crates/launcher/build.rs` into `.cargo/config.toml` `[t
 5. Exit combo: Start+Select held for ~1 s → `system::exit_to_launcher`.
 
 ### Framebuffer + dirty tiles (`gfx.rs`)
-- `static FB: ConstStaticCell<[u16; 240*320]>`: 150 KiB, zero-initialised, so it goes in `.bss`.
-- 16×16 tiles → a 15×20 grid. It keeps a `touched` bitset (300 bits) and a `sent: [u32; 300]` per-tile checksum.
+- `static FB: ConstStaticCell<[u16; 320*240]>`: 150 KiB, zero-initialised, so it goes in `.bss`.
+- 16×16 tiles → a 20×15 grid. It keeps a `touched` bitset (300 bits) and a `sent: [u32; 300]` per-tile checksum.
 - Every draw call clips, writes pixels and marks the tiles it covers as touched. `fill_solid` writes whole rows at a time.
 - `present()`: for each touched tile it computes a cheap checksum (FNV or adler-style) and compares it with `sent`. That filters out "clear and redraw the same thing" frames. Runs of changed tiles in the same tile row are merged into one rectangle and sent with one `screen.fill_contiguous(rect, iter)`. That is one address window per run, so mipidsi streams it through its 512 B buffer. Then `touched` is cleared.
 - Later optimisation, outside v1: raise the SPI clock for screen writes (the SD card limits the shared bus to 20 MHz) by switching frequency around SD access in `board`.

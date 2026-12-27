@@ -1,10 +1,10 @@
-//! Text helpers: small text is drawn as is, headings are usually [`FAT`] blown up to big pixels.
+//! Text helpers: small text is drawn as is, headings are [`FAT`] blown up to big pixels.
 
 use core::convert::Infallible;
 
 use embedded_graphics::draw_target::DrawTarget;
 use embedded_graphics::geometry::{Dimensions, Point, Size};
-use embedded_graphics::mono_font::ascii::{FONT_5X8, FONT_6X13, FONT_9X18_BOLD};
+use embedded_graphics::mono_font::ascii::{FONT_5X8, FONT_6X13};
 use embedded_graphics::mono_font::{MonoFont, MonoTextStyle};
 use embedded_graphics::pixelcolor::{BinaryColor, Rgb565};
 use embedded_graphics::primitives::Rectangle;
@@ -19,12 +19,10 @@ use super::theme::{BLACK, WHITE};
 
 pub const SMALL: MonoFont = FONT_6X13;
 /// Meant to be scaled up.
-pub const FAT: MonoFont = MonoFont {
+const FAT: MonoFont = MonoFont {
     character_spacing: 1,
     ..FONT_5X8
 };
-/// For headings that don't fit in [`FAT`].
-pub const NARROW: MonoFont = FONT_9X18_BOLD;
 
 /// One line of text; `anchor` is its top left, top centre or top right, depending on `alignment`.
 pub fn small(
@@ -57,32 +55,25 @@ pub fn paragraph(
 }
 
 /// Width of `s` when drawn with [`heading`].
-pub fn heading_width(s: &str, font: &MonoFont, scale: u32) -> u32 {
-    let advance = font.character_size.width + font.character_spacing;
+pub fn heading_width(s: &str, scale: u32) -> u32 {
+    let advance = FAT.character_size.width + FAT.character_spacing;
     // The last character's spacing doesn't count.
-    (s.len() as u32 * advance).saturating_sub(font.character_spacing) * scale
+    (s.len() as u32 * advance).saturating_sub(FAT.character_spacing) * scale
 }
 
 /// A line of text with every pixel blown up to `scale`×`scale`: white on top, `color` below, and
 /// a hard shadow.
-pub fn heading(
-    strip: &mut Strip,
-    s: &str,
-    font: &MonoFont,
-    scale: u32,
-    top_left: Point,
-    color: impl Into<Rgb565>,
-) {
+pub fn heading(strip: &mut Strip, s: &str, scale: u32, top_left: Point, color: impl Into<Rgb565>) {
     let mut layer = |offset, top, bottom| {
         let mut target = FatPixels {
             strip: &mut *strip,
             origin: top_left + Point::new_equal(offset),
             scale,
-            split: font.character_size.height as i32 / 2,
+            split: FAT.character_size.height as i32 / 2,
             top,
             bottom,
         };
-        let style = MonoTextStyle::new(font, BinaryColor::On);
+        let style = MonoTextStyle::new(&FAT, BinaryColor::On);
         let Ok(_) = Text::with_baseline(s, Point::zero(), style, Baseline::Top).draw(&mut target);
     };
     layer(scale.div_ceil(2) as i32, BLACK, BLACK);
@@ -92,13 +83,12 @@ pub fn heading(
 pub fn heading_centered(
     strip: &mut Strip,
     s: &str,
-    font: &MonoFont,
     scale: u32,
     top_center: Point,
     color: impl Into<Rgb565>,
 ) {
-    let offset = Point::new(heading_width(s, font, scale) as i32 / 2, 0);
-    heading(strip, s, font, scale, top_center - offset, color);
+    let offset = Point::new(heading_width(s, scale) as i32 / 2, 0);
+    heading(strip, s, scale, top_center - offset, color);
 }
 
 /// Draws every pixel as a square of `scale`×`scale` pixels.

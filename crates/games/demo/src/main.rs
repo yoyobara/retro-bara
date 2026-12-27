@@ -27,7 +27,7 @@ impl Game for Demo {
             pos: Point::new(10, 10),
             vel: Point::new(SPEED, SPEED),
             prev: None,
-            bounds: Size::new(240, 320),
+            bounds: Size::new(320, 240),
         }
     }
 

@@ -17,7 +17,7 @@ use static_cell::ConstStaticCell;
 use super::{SCREEN, WIDTH};
 
 /// Rows in a full-width strip. Narrower areas get proportionally taller strips.
-const STRIP_ROWS: usize = 32;
+const STRIP_ROWS: usize = 24;
 const STRIP_LEN: usize = WIDTH as usize * STRIP_ROWS;
 
 pub struct Painter<D> {

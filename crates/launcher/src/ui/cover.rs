@@ -10,9 +10,9 @@ use super::strip::Strip;
 use super::theme::{BLACK, INK, Theme, mix, rgb, shade};
 use super::{WIDTH, draw_rect, rect};
 
-/// Same as a Game Boy screen.
+/// Half the screen in both directions.
 pub const COVER_WIDTH: u32 = 160;
-pub const COVER_HEIGHT: u32 = 144;
+pub const COVER_HEIGHT: u32 = 120;
 pub const COVER_LEN: usize = (COVER_WIDTH * COVER_HEIGHT * 2) as usize;
 
 /// Row-major big-endian RGB565, the format of images on the SD card.
@@ -80,13 +80,14 @@ pub struct Placement {
     pub scale: u32,
     /// 256 is full brightness.
     pub brightness: u32,
+    /// Height of the reflection on the floor.
+    pub reflection_rows: u32,
 }
 
-/// Draws a framed cover standing on a shiny floor. A cover that isn't loaded yet is left blank.
+/// Draws a framed cover standing on a floor that can be shiny. A cover that isn't loaded yet is left blank.
 pub fn draw(strip: &mut Strip, cover: Option<&Cover>, theme: &Theme, at: &Placement) {
     const FRAME: i32 = 3;
     const OUTLINE: i32 = FRAME + 2;
-    const REFLECTION_ROWS: i32 = 18;
 
     let width = (COVER_WIDTH * at.scale / 256) as i32;
     let height = (COVER_HEIGHT * at.scale / 256) as i32;
@@ -128,10 +129,11 @@ pub fn draw(strip: &mut Strip, cover: Option<&Cover>, theme: &Theme, at: &Placem
     });
 
     let reflection_top = at.bottom + OUTLINE + 1;
-    let reflection = rect(left, reflection_top, width as u32, REFLECTION_ROWS as u32);
+    let reflection = rect(left, reflection_top, width as u32, at.reflection_rows);
     strip.for_each_row(reflection, |y, row_left, row| {
         let depth = y - reflection_top;
-        let brightness = at.brightness * (REFLECTION_ROWS - depth) as u32 / 28;
+        let fade = (at.reflection_rows - depth as u32) * 160 / at.reflection_rows;
+        let brightness = at.brightness * fade / 256;
         let mut mirrored = [BLACK; COVER_WIDTH as usize];
         let mirrored = &mut mirrored[..row.len()];
         copy_row(row_left - left, height - 1 - depth, brightness, mirrored);
@@ -147,11 +149,12 @@ pub fn draw(strip: &mut Strip, cover: Option<&Cover>, theme: &Theme, at: &Placem
 /// (raw pixels, like a cover) on its label.
 pub fn generate(cover: &mut Cover, game: usize, icon: Option<&[u8]>) {
     let theme = Theme::of(game);
+    let center = Point::new(COVER_WIDTH as i32 / 2, COVER_HEIGHT as i32 / 2);
     for (y, bytes) in (0..).zip(cover.chunks_exact_mut(COVER_WIDTH as usize * 2)) {
         let mut row = [BLACK; COVER_WIDTH as usize];
         let mut strip = Strip::new(rect(0, y, COVER_WIDTH, 1), &mut row);
         draw_pattern(&mut strip, game, &theme);
-        sprites::cartridge(&mut strip, Point::new(80, 72), &theme, icon);
+        sprites::cartridge(&mut strip, center, &theme, icon);
         for (bytes, color) in bytes.chunks_exact_mut(2).zip(row) {
             bytes.copy_from_slice(&color.into_storage().to_be_bytes());
         }
@@ -178,7 +181,7 @@ fn draw_pattern(strip: &mut Strip, game: usize, theme: &Theme) {
         for (x, out) in (left..).zip(row) {
             let is_light = match game % 3 {
                 0 => {
-                    let (dx, dy) = (x - 80, y - 72);
+                    let (dx, dy) = (x - COVER_WIDTH as i32 / 2, y - COVER_HEIGHT as i32 / 2);
                     let passed = RAYS.iter().filter(|(rx, ry)| rx * dy > ry * dx).count();
                     passed % 2 == 0
                 }

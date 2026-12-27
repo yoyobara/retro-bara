@@ -99,32 +99,32 @@ pub fn card_slot(strip: &mut Strip, center: Point) {
     draw_rect(strip, rect(x - 40, y - 2, 80, 4), BLACK);
 }
 
-/// A game cartridge, 104×128, with an `ICON_SIZE` icon (raw big-endian RGB565) on its label.
+/// A game cartridge, 104×112, with an `ICON_SIZE` icon (raw big-endian RGB565) on its label.
 pub fn cartridge(strip: &mut Strip, center: Point, theme: &Theme, icon: Option<&[u8]>) {
-    let (x, y) = (center.x - 52, center.y - 64);
+    let (x, y) = (center.x - 52, center.y - 56);
     let plastic = rgb(0xD5CFE2);
     let light = rgb(0xF6F2FF);
     let dark = rgb(0x8F86AB);
 
-    draw_rect(strip, rect(x + 2, y, 100, 128), BLACK);
-    draw_rect(strip, rect(x, y + 2, 104, 124), BLACK);
-    draw_rect(strip, rect(x + 3, y + 3, 98, 122), plastic);
+    draw_rect(strip, rect(x + 2, y, 100, 112), BLACK);
+    draw_rect(strip, rect(x, y + 2, 104, 108), BLACK);
+    draw_rect(strip, rect(x + 3, y + 3, 98, 106), plastic);
     draw_rect(strip, rect(x + 3, y + 3, 98, 3), light);
-    draw_rect(strip, rect(x + 3, y + 3, 3, 122), light);
-    draw_rect(strip, rect(x + 98, y + 3, 3, 122), dark);
-    draw_rect(strip, rect(x + 3, y + 122, 98, 3), dark);
-    for i in 0..4 {
+    draw_rect(strip, rect(x + 3, y + 3, 3, 106), light);
+    draw_rect(strip, rect(x + 98, y + 3, 3, 106), dark);
+    draw_rect(strip, rect(x + 3, y + 106, 98, 3), dark);
+    for i in 0..3 {
         for side in [x + 10, x + 76] {
-            draw_rect(strip, rect(side, y + 10 + i * 5, 18, 2), dark);
+            draw_rect(strip, rect(side, y + 9 + i * 4, 18, 2), dark);
         }
     }
-    draw_rect(strip, rect(x + 34, y + 9, 36, 18), dark);
-    draw_rect(strip, rect(x + 36, y + 11, 32, 14), theme.accent);
+    draw_rect(strip, rect(x + 34, y + 8, 36, 12), dark);
+    draw_rect(strip, rect(x + 36, y + 10, 32, 8), theme.accent);
 
-    let label = rect(x + 16, y + 33, 72, 72);
+    let label = rect(x + 16, y + 24, 72, 72);
     draw_rect(strip, label, BLACK);
-    draw_rect(strip, rect(x + 18, y + 35, 68, 68), theme.accent);
-    let screen = rect(x + 20, y + 37, ICON_SIZE, ICON_SIZE);
+    draw_rect(strip, rect(x + 18, y + 26, 68, 68), theme.accent);
+    let screen = rect(x + 20, y + 28, ICON_SIZE, ICON_SIZE);
     match icon {
         Some(icon) => strip.for_each_row(screen, |row_y, left, row| {
             let y = (row_y - screen.top_left.y) as usize;
@@ -136,15 +136,15 @@ pub fn cartridge(strip: &mut Strip, center: Point, theme: &Theme, icon: Option<&
         }),
         None => {
             draw_rect(strip, screen, theme.sky_top);
-            let top_center = Point::new(center.x, y + 46);
-            text::heading_centered(strip, "?", &text::FAT, 6, top_center, theme.accent);
+            let top_center = Point::new(center.x, y + 36);
+            text::heading_centered(strip, "?", 6, top_center, theme.accent);
         }
     }
 
     // Arrow showing which way it goes in.
     for i in 0..6 {
         let half = 6 - i;
-        let row = rect(center.x - half, y + 110 + i, 2 * half as u32, 1);
+        let row = rect(center.x - half, y + 99 + i, 2 * half as u32, 1);
         draw_rect(strip, row, dark);
     }
 }

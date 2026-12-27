@@ -8,31 +8,35 @@ use super::strip::Strip;
 use super::theme::{self, Theme, WHITE, YELLOW, gradient, mix, rgb};
 use super::{CENTER_X, WIDTH, draw_rect, rect};
 
-pub const HORIZON: i32 = 158;
-pub const FLOOR: Rectangle = rect(0, HORIZON, WIDTH, 54);
+pub const HORIZON: i32 = 128;
+pub const FLOOR: Rectangle = rect(0, HORIZON, WIDTH, 46);
 
 const SUN_RADIUS: i32 = 56;
 const SUN_CENTER_Y: i32 = HORIZON - 18;
 
-const STARS: [Point; 18] = [
-    Point::new(14, 44),
-    Point::new(31, 78),
-    Point::new(47, 36),
+const STARS: [Point; 22] = [
+    Point::new(14, 42),
+    Point::new(38, 36),
+    Point::new(63, 50),
+    Point::new(22, 74),
+    Point::new(82, 36),
     Point::new(9, 104),
-    Point::new(66, 58),
-    Point::new(84, 38),
-    Point::new(26, 126),
-    Point::new(103, 47),
-    Point::new(121, 34),
-    Point::new(140, 52),
-    Point::new(158, 37),
-    Point::new(176, 61),
-    Point::new(193, 42),
-    Point::new(226, 38),
-    Point::new(209, 74),
-    Point::new(231, 92),
-    Point::new(216, 118),
-    Point::new(51, 98),
+    Point::new(104, 52),
+    Point::new(47, 92),
+    Point::new(133, 38),
+    Point::new(161, 33),
+    Point::new(188, 44),
+    Point::new(70, 112),
+    Point::new(214, 36),
+    Point::new(239, 54),
+    Point::new(263, 38),
+    Point::new(291, 46),
+    Point::new(309, 76),
+    Point::new(252, 88),
+    Point::new(276, 108),
+    Point::new(306, 116),
+    Point::new(92, 82),
+    Point::new(226, 104),
 ];
 
 /// Everything between `top` and the end of the floor.
@@ -92,7 +96,7 @@ fn draw_sun(strip: &mut Strip) {
 
 /// A perspective grid scrolling towards the viewer.
 fn draw_floor(strip: &mut Strip, theme: &Theme, tick: u32) {
-    const LINE_SPACING: i32 = 34;
+    const LINE_SPACING: i32 = 40;
     /// Distance between the horizontal lines, in the units of `depth`.
     const DEPTH_SPACING: i32 = 64;
     const SCROLL_PER_TICK: u32 = 8;
