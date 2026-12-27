@@ -1,7 +1,8 @@
 //! Colours. Each game gets one of [`THEMES`], and the whole launcher takes on its colours while
 //! the game is selected.
 
-use embedded_graphics::pixelcolor::{Rgb565, Rgb888, RgbColor as _};
+use embedded_graphics::pixelcolor::raw::RawU16;
+use embedded_graphics::pixelcolor::{IntoStorage as _, Rgb565, Rgb888, RgbColor as _};
 use embedded_graphics::primitives::Rectangle;
 
 use super::strip::Strip;
@@ -100,9 +101,15 @@ pub fn mix(a: Rgb888, b: Rgb888, t: u32) -> Rgb888 {
 }
 
 /// Scales the brightness of `color` by `t`/256.
+///
+/// This runs for every pixel of the covers, so all channels are scaled with one multiplication:
+/// they are spread out over 32 bits, leaving room for a 5-bit factor.
 pub fn shade(color: Rgb565, t: u32) -> Rgb565 {
-    let channel = |c: u8| ((c as u32 * t) >> 8) as u8;
-    Rgb565::new(channel(color.r()), channel(color.g()), channel(color.b()))
+    const SPREAD: u32 = 0x07E0_F81F;
+    let color = color.into_storage() as u32;
+    let color = (color | color << 16) & SPREAD;
+    let color = ((color * (t / 8)) >> 5) & SPREAD;
+    RawU16::new((color | color >> 16) as u16).into()
 }
 
 /// Vertical gradient made of a few flat bands with dithered transitions, like on a 16-bit console.

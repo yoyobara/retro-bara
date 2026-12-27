@@ -36,8 +36,10 @@ pub fn small(
         .alignment(alignment)
         .baseline(Baseline::Top)
         .build();
-    let Ok(_) = Text::with_text_style(s, anchor, MonoTextStyle::new(&SMALL, color.into()), style)
-        .draw(strip);
+    let text = Text::with_text_style(s, anchor, MonoTextStyle::new(&SMALL, color.into()), style);
+    if strip.overlaps(&text.bounding_box()) {
+        let Ok(_) = text.draw(strip);
+    }
 }
 
 /// Text wrapped to the width of `area` and cut off at its bottom.
@@ -48,6 +50,9 @@ pub fn paragraph(
     alignment: HorizontalAlignment,
     color: impl Into<Rgb565>,
 ) {
+    if !strip.overlaps(&area) {
+        return;
+    }
     let style = TextBoxStyleBuilder::new().alignment(alignment).build();
     let Ok(_) =
         TextBox::with_textbox_style(s, area, MonoTextStyle::new(&SMALL, color.into()), style)
@@ -64,6 +69,11 @@ pub fn heading_width(s: &str, scale: u32) -> u32 {
 /// A line of text with every pixel blown up to `scale`×`scale`: white on top, `color` below, and
 /// a hard shadow.
 pub fn heading(strip: &mut Strip, s: &str, scale: u32, top_left: Point, color: impl Into<Rgb565>) {
+    // One more pixel than the text itself, for the shadow.
+    let size = Size::new(heading_width(s, scale), FAT.character_size.height * scale);
+    if !strip.overlaps(&Rectangle::new(top_left, size + Size::new_equal(scale))) {
+        return;
+    }
     let mut layer = |offset, top, bottom| {
         let mut target = FatPixels {
             strip: &mut *strip,

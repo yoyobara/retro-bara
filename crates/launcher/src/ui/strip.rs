@@ -17,7 +17,10 @@ use static_cell::ConstStaticCell;
 use super::{SCREEN, WIDTH};
 
 /// Rows in a full-width strip. Narrower areas get proportionally taller strips.
-const STRIP_ROWS: usize = 24;
+///
+/// A strip is as large as one of the screen's pixel buffers, so it's sent in the background while
+/// the next one is drawn.
+const STRIP_ROWS: usize = 12;
 const STRIP_LEN: usize = WIDTH as usize * STRIP_ROWS;
 
 pub struct Painter<D> {
@@ -74,6 +77,12 @@ impl<'a> Strip<'a> {
     /// `pixels` holds the rows of `bounds` from top to bottom.
     pub fn new(bounds: Rectangle, pixels: &'a mut [Rgb565]) -> Self {
         Self { bounds, pixels }
+    }
+
+    /// Whether drawing in `area` has any effect. Scenes are drawn once per strip, so anything that
+    /// takes long to draw, like text, should be skipped if it doesn't.
+    pub fn overlaps(&self, area: &Rectangle) -> bool {
+        !self.bounds.intersection(area).is_zero_sized()
     }
 
     /// The visible rows of `area`: calls `f` with each row's y, its leftmost visible x and its

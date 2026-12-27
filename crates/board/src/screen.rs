@@ -4,77 +4,46 @@ use embedded_graphics_core::{
     geometry::{OriginDimensions, Size},
     primitives::Rectangle,
 };
-use embedded_hal::{delay::DelayNs, digital::OutputPin, spi::SpiDevice};
+use esp_hal::{delay::Delay, gpio::Output};
 use mipidsi::{
-    Builder, Display, InitError,
-    interface::{SpiError, SpiInterface},
+    Builder, Display,
     models::ILI9341Rgb565,
     options::{ColorOrder::Rgb, Orientation, Rotation::Deg90},
 };
 
-pub type ScreenInitError<SPI, DC, RST> = InitError<
-    SpiError<
-        <SPI as embedded_hal::spi::ErrorType>::Error,
-        <DC as embedded_hal::digital::ErrorType>::Error,
-    >,
-    <RST as embedded_hal::digital::ErrorType>::Error,
->;
+use crate::bus::ScreenInterface;
 
-pub struct Screen<'a, SPI, DC, RST>
-where
-    SPI: SpiDevice,
-    DC: OutputPin,
-    RST: OutputPin,
-{
-    display: Display<SpiInterface<'a, SPI, DC>, ILI9341Rgb565, RST>,
+type Panel = Display<ScreenInterface, ILI9341Rgb565, Output<'static>>;
+
+/// Drawing returns while the last pixels are still being sent.
+pub struct Screen {
+    display: Panel,
 }
 
-impl<'a, SPI, DC, RST> Screen<'a, SPI, DC, RST>
-where
-    SPI: SpiDevice,
-    DC: OutputPin,
-    RST: OutputPin,
-{
-    pub fn init(
-        spi_device: SPI,
-        dc_pin: DC,
-        rst_pin: RST,
-        buffer: &'a mut [u8],
-        delay: &mut impl DelayNs,
-    ) -> Result<Self, ScreenInitError<SPI, DC, RST>> {
-        let di = SpiInterface::new(spi_device, dc_pin, buffer);
-        let display = Builder::new(ILI9341Rgb565, di)
-            .reset_pin(rst_pin)
+impl Screen {
+    pub(crate) fn new(interface: ScreenInterface, rst: Output<'static>) -> Self {
+        let display = Builder::new(ILI9341Rgb565, interface)
+            .reset_pin(rst)
             .display_size(240, 320)
             // The panel is mounted sideways, making the screen 320×240 landscape.
             .orientation(Orientation::new().rotate(Deg90))
             .color_order(Rgb)
-            .init(delay)?;
+            .init(&mut Delay::new())
+            .expect("screen init failed");
 
-        Ok(Self { display })
+        Self { display }
     }
 }
 
-impl<SPI, DC, RST> OriginDimensions for Screen<'_, SPI, DC, RST>
-where
-    SPI: SpiDevice,
-    DC: OutputPin,
-    RST: OutputPin,
-{
+impl OriginDimensions for Screen {
     fn size(&self) -> Size {
         self.display.size()
     }
 }
 
-impl<'a, SPI, DC, RST> DrawTarget for Screen<'a, SPI, DC, RST>
-where
-    SPI: SpiDevice,
-    DC: OutputPin,
-    RST: OutputPin,
-{
-    type Color = <Display<SpiInterface<'a, SPI, DC>, ILI9341Rgb565, RST> as DrawTarget>::Color;
-
-    type Error = <Display<SpiInterface<'a, SPI, DC>, ILI9341Rgb565, RST> as DrawTarget>::Error;
+impl DrawTarget for Screen {
+    type Color = <Panel as DrawTarget>::Color;
+    type Error = <Panel as DrawTarget>::Error;
 
     fn draw_iter<I>(&mut self, pixels: I) -> Result<(), Self::Error>
     where

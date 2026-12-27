@@ -10,7 +10,7 @@ use embedded_graphics::text::Alignment;
 use super::strip::Strip;
 use super::text;
 use super::theme::{BLACK, INK, Theme, WHITE, YELLOW, mix, rgb};
-use super::{draw_rect, rect};
+use super::{WIDTH, draw_rect, rect};
 
 pub const ICON_SIZE: u32 = 64;
 
@@ -151,6 +151,10 @@ pub fn cartridge(strip: &mut Strip, center: Point, theme: &Theme, icon: Option<&
 
 /// A round button with a letter on it, followed by what it does.
 pub fn button_hint(strip: &mut Strip, top_left: Point, letter: &str, color: Rgb888, label: &str) {
+    const HEIGHT: u32 = 19;
+    if !strip.overlaps(&rect(0, top_left.y, WIDTH, HEIGHT)) {
+        return;
+    }
     let mut disc = |offset: i32, color: Rgb888| {
         let Ok(()) = Circle::new(top_left + Point::new(0, offset), 17)
             .into_styled(PrimitiveStyle::with_fill(Rgb565::from(color)))

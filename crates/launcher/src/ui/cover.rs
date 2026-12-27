@@ -111,14 +111,13 @@ pub fn draw(strip: &mut Strip, cover: Option<&Cover>, theme: &Theme, at: &Placem
             out.fill(shade(blank, brightness));
             return;
         };
-        let row_len = COVER_WIDTH as usize * 2;
-        let row = (y as u32 * COVER_HEIGHT / height as u32) as usize * row_len;
-        let row = &cover[row..row + row_len];
+        let (pixels, _) = cover.as_chunks::<2>();
+        let row = (y as u32 * COVER_HEIGHT / height as u32) as usize * COVER_WIDTH as usize;
+        let row = &pixels[row..row + COVER_WIDTH as usize];
         let mut source_x = x as u32 * step;
         for out in out {
-            let i = (source_x >> 16) as usize * 2;
-            let color = RawU16::new(u16::from_be_bytes([row[i], row[i + 1]]));
-            *out = shade(color.into(), brightness);
+            let color = u16::from_be_bytes(row[(source_x >> 16) as usize]);
+            *out = shade(RawU16::new(color).into(), brightness);
             source_x += step;
         }
     };

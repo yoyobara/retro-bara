@@ -14,7 +14,6 @@ use board::{BoardScreen, Button, ButtonState, Buttons};
 use esp_backtrace as _;
 use esp_bootloader_esp_idf::esp_app_desc;
 use esp_hal::clock::CpuClock;
-use esp_hal::delay::Delay;
 use esp_hal::time::{Duration, Instant};
 use log::{error, info};
 
@@ -23,7 +22,8 @@ use crate::ui::{Covers, Home, Notice, SCROLL_PER_GAME, Ui};
 
 esp_app_desc!();
 
-const POLL_INTERVAL_MS: u32 = 10;
+/// Also debounces the buttons.
+const POLL_INTERVAL: Duration = Duration::from_millis(10);
 /// Time between two frames of the idle animations.
 const TICK_INTERVAL: Duration = Duration::from_millis(66);
 /// Time in which the carousel covers most of the distance to the selected game.
@@ -36,6 +36,7 @@ const DETAILS_BUTTONS: &[Button] = &[Button::B, Button::Select];
 
 struct Launcher {
     buttons: Buttons,
+    last_poll: Instant,
     /// Buttons pressed while the launcher was busy, not handled yet.
     missed: ButtonState,
     ui: Ui<BoardScreen>,
@@ -70,6 +71,7 @@ fn main() -> ! {
 
     let mut launcher = Launcher {
         buttons,
+        last_poll: Instant::now(),
         missed: ButtonState::NONE,
         ui: Ui::new(screen),
         flash,
@@ -230,9 +232,11 @@ impl Launcher {
         }
     }
 
-    /// Waits for one poll interval and returns the buttons pressed since the last call.
+    /// Returns the buttons pressed since the last call, waiting if that was too recent. Drawing a
+    /// frame usually takes longer than that, so it isn't slowed down.
     fn poll_pressed(&mut self) -> ButtonState {
-        Delay::new().delay_millis(POLL_INTERVAL_MS);
+        while self.last_poll.elapsed() < POLL_INTERVAL {}
+        self.last_poll = Instant::now();
         core::mem::take(&mut self.missed) | self.buttons.update().pressed
     }
 }
