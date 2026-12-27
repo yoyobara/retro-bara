@@ -8,7 +8,7 @@ use esp_hal::{delay::Delay, gpio::Output};
 use mipidsi::{
     Builder, Display,
     models::ILI9341Rgb565,
-    options::{ColorOrder::Rgb, Orientation, Rotation::Deg90},
+    options::{ColorOrder::Rgb, Orientation, Rotation::Deg270},
 };
 
 use crate::bus::ScreenInterface;
@@ -26,7 +26,7 @@ impl Screen {
             .reset_pin(rst)
             .display_size(240, 320)
             // The panel is mounted sideways, making the screen 320×240 landscape.
-            .orientation(Orientation::new().rotate(Deg90))
+            .orientation(Orientation::new().rotate(Deg270))
             .color_order(Rgb)
             .init(&mut Delay::new())
             .expect("screen init failed");
