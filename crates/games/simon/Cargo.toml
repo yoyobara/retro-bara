@@ -1,0 +1,13 @@
+[package]
+name = "simon"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+retro.workspace = true
+
+[package.metadata.retro]
+name = "Simon Says"
+author = "Yotam Barak"
+description = "Watch the pads light up, then repeat the sequence with the D-pad."
+icon = "icon.png"

@@ -1,6 +1,13 @@
 [workspace]
 resolver = "2"
-members = ["crates/board", "crates/launcher", "crates/retro"]
+members = [
+  "crates/board",
+  "crates/launcher",
+  "crates/retro",
+  "crates/games/snake",
+  "crates/games/pong",
+  "crates/games/simon",
+]
 
 [workspace.dependencies]
 board = { path = "crates/board" }
