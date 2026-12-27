@@ -58,7 +58,9 @@ or `--retro-git <url>` to use a fork.
 
 `new`, `flash` and `check <path>` work anywhere; the others need to run inside a game.
 
-Flashing writes only `ota_0`, so the launcher in `factory` stays installed.
+Flashing writes the game to `ota_0` and selects it in `otadata`, so the console starts it
+right away. It also refreshes the bootloader and partition table, but the launcher in
+`factory` stays installed: hold **Start + Select** to return to it.
 `deploy` only overwrites the three game files, so a game's `SAVE.DAT` and any
 other files it keeps on the card are left alone.
 
