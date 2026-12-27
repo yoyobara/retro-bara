@@ -10,8 +10,8 @@ use embedded_sdmmc::{
 use log::{info, warn};
 
 use crate::meta::{self, GameMeta};
+use crate::ui::{Cover, ICON_SIZE};
 
-pub const ICON_SIZE: u32 = 64;
 pub const ICON_LEN: usize = (ICON_SIZE * ICON_SIZE * 2) as usize;
 /// Size of the `ota_0` partition in `partitions.csv`.
 pub const MAX_BIN_LEN: u32 = 0x6E_0000;
@@ -20,6 +20,12 @@ const GAMES_DIR: &str = "GAMES";
 const META_FILE: &str = "GAME.TOM";
 const BIN_FILE: &str = "GAME.BIN";
 const ICON_FILE: &str = "ICON.RAW";
+/// Provisional and optional, not in `GAME_FORMAT.md` yet: a 160×144 picture for the carousel, in
+/// the same pixel format as the icon (so exactly 46 080 bytes).
+const BANNER_FILE: &str = "BANNER.RAW";
+
+/// How much of an image is read between two calls of its `on_chunk` callback.
+const IMAGE_CHUNK_LEN: usize = 4096;
 
 pub type Fs = VolumeManager<board::BoardSdCard, NoClock>;
 pub type FsError = embedded_sdmmc::Error<SdCardError>;
@@ -124,13 +130,41 @@ fn load_game(fs: &Fs, id: &ShortFileName) -> Result<Game, GameError> {
 }
 
 /// Reads the game's icon into `buf`. Returns `false` if it's missing, the wrong size or unreadable.
-pub fn read_icon(fs: &Fs, game: &Game, buf: &mut [u8; ICON_LEN]) -> bool {
+pub fn read_icon(fs: &Fs, game: &Game, buf: &mut [u8; ICON_LEN], on_chunk: impl FnMut()) -> bool {
+    read_image(fs, game, ICON_FILE, buf, on_chunk)
+}
+
+/// Like [`read_icon`], for the game's banner.
+pub fn read_banner(fs: &Fs, game: &Game, buf: &mut Cover, on_chunk: impl FnMut()) -> bool {
+    read_image(fs, game, BANNER_FILE, buf, on_chunk)
+}
+
+/// `on_chunk` is called every few milliseconds, so the buttons can be polled in the meantime.
+fn read_image(
+    fs: &Fs,
+    game: &Game,
+    name: &str,
+    buf: &mut [u8],
+    mut on_chunk: impl FnMut(),
+) -> bool {
     let result = with_dir(fs, Some(&game.id), |dir| {
-        let file = dir.open_file_in_dir(ICON_FILE, Mode::ReadOnly)?;
-        Ok::<_, FsError>(file.length() as usize == ICON_LEN && read_full(&file, buf)? == ICON_LEN)
+        let file = dir.open_file_in_dir(name, Mode::ReadOnly)?;
+        if file.length() as usize != buf.len() {
+            warn!("{name} of {} has the wrong size", game.id);
+            return Ok(false);
+        }
+        for chunk in buf.chunks_mut(IMAGE_CHUNK_LEN) {
+            if read_full(&file, chunk)? != chunk.len() {
+                return Ok(false);
+            }
+            on_chunk();
+        }
+        Ok::<_, FsError>(true)
     });
     result.unwrap_or_else(|e| {
-        warn!("reading icon of {}: {e:?}", game.id);
+        if !matches!(e, FsError::NotFound) {
+            warn!("reading {name} of {}: {e:?}", game.id);
+        }
         false
     })
 }
