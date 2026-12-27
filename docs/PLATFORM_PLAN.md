@@ -101,11 +101,8 @@ description = "Eat apples, don't eat yourself."
 icon = "icon.png"
 ```
 
-## Example game
-`crates/games/demo`: a box moved with the D-pad, a counter saved with A, B to reload it, plus an FPS/frame readout. It serves as the template and as the end-to-end test. Add it to workspace `members`. `flash.sh` already sends any non-launcher ELF to `ota_0`.
-
 ## Files to change
-- **New:** `crates/retro/**`, `crates/games/demo/**`, `scripts/package.sh`
+- **New:** `crates/retro/**`, `scripts/package.sh`
 - `Cargo.toml`: add members, plus `retro = { path = "crates/retro" }` in workspace deps
 - `.cargo/config.toml`: add `-Tlinkall.x` to rustflags. `crates/launcher/build.rs`: drop that line
 - `crates/board/src/lib.rs`: optionally take `NoClock` (moved from `launcher/src/games.rs`)
@@ -113,9 +110,6 @@ icon = "icon.png"
 - `.gitignore`: `dist/`
 
 ## Verification
-1. `cargo build --release -p retro -p demo -p launcher` succeeds. `cargo clippy` is clean.
-2. `cargo run --release -p demo` flashes to `ota_0` and boots straight in. Check that the box moves smoothly and the FPS readout shows the target with small redraws. Logs over the serial monitor should show how many tiles are sent per frame.
-3. Hold Start+Select → the console resets into the launcher.
-4. `scripts/package.sh demo` → copy `dist/GAMES/DEMO/` to the SD card → the launcher lists it with its icon, metadata and description, and launches it.
-5. In the demo: save with A, exit to the launcher, relaunch, press B → the counter is restored. `SAVE.DAT` is on the card.
-6. Re-flash the launcher with `cargo run -p launcher` and confirm it still boots (linker-script move).
+1. `cargo build --release -p retro -p launcher` succeeds. `cargo clippy` is clean.
+2. Hold Start+Select → the console resets into the launcher.
+3. Re-flash the launcher with `cargo run -p launcher` and confirm it still boots (linker-script move).
