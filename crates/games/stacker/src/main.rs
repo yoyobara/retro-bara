@@ -826,12 +826,17 @@ impl Game for Stacker {
             self.shown_next = [STALE; 3];
             if self.state == State::Title {
                 self.draw_title(gfx);
-                return;
+            } else {
+                gfx.clear(BG).ok();
+                Self::draw_frame(gfx);
+                Self::draw_panel_frames(gfx);
+                Self::draw_help(gfx);
             }
-            gfx.clear(BG).ok();
-            Self::draw_frame(gfx);
-            Self::draw_panel_frames(gfx);
-            Self::draw_help(gfx);
+        }
+        // The title is drawn once and then left alone: drawing the board and panels
+        // over it every frame would cover the text.
+        if self.state == State::Title {
+            return;
         }
         self.draw_panels(gfx);
         if self.state == State::Paused || self.state == State::Over {
