@@ -1,0 +1,13 @@
+[package]
+name = "stacker"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+retro.workspace = true
+
+[package.metadata.retro]
+name = "Stacker"
+author = "Yotam Barak"
+description = "Rotate and drop falling blocks to clear full rows. Speeds up every 10 lines."
+icon = "icon.png"

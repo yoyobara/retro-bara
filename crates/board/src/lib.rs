@@ -1,35 +1,29 @@
 #![no_std]
 
+mod bus;
 mod buttons;
 mod screen;
 
 use core::cell::RefCell;
 
-use embedded_hal_bus::spi::RefCellDevice;
-use embedded_sdmmc::SdCard;
-use esp_hal::Blocking;
+use embedded_sdmmc::{SdCard, SdCardError};
 use esp_hal::delay::Delay;
+use esp_hal::dma_tx_buffer;
 use esp_hal::gpio::{Input, InputConfig, Level, Output, OutputConfig, OutputPin, Pull};
 use esp_hal::peripherals::Peripherals;
-use esp_hal::spi::Mode;
-use esp_hal::spi::master::{Config, Spi};
-use esp_hal::time::Rate;
+use esp_hal::spi::master::Spi;
 use esp_storage::FlashStorage;
 use log::{info, warn};
-use static_cell::{ConstStaticCell, StaticCell};
+use static_cell::StaticCell;
 
+pub use bus::SdDevice;
 pub use buttons::{Button, ButtonEvents, ButtonState, Buttons};
 pub use screen::Screen;
 
-pub type BoardSpiBus = Spi<'static, Blocking>;
-pub type BoardSpiDevice = RefCellDevice<'static, BoardSpiBus, Output<'static>, Delay>;
-pub type BoardScreen = Screen<'static, BoardSpiDevice, Output<'static>, Output<'static>>;
-pub type BoardSdCard = SdCard<BoardSpiDevice, Delay>;
+use bus::{Bus, PIXEL_BUFFER_LEN, ScreenInterface, SharedBus};
 
-/// SD cards must be initialized at 100-400 kHz.
-const SPI_INIT_FREQUENCY: Rate = Rate::from_khz(400);
-/// Bus clock after init: shared by both devices, so kept under the SD card's 25 MHz limit.
-const SPI_FREQUENCY: Rate = Rate::from_mhz(20);
+pub type BoardScreen = Screen;
+pub type BoardSdCard = SdCard<SdDevice, Delay>;
 
 pub struct Board {
     pub buttons: Buttons,
@@ -42,44 +36,43 @@ impl Board {
     /// Panics if called more than once.
     pub fn new(peripherals: Peripherals) -> Self {
         let buttons = Buttons::new(
-            peripherals.GPIO33,
-            peripherals.GPIO39,
-            peripherals.GPIO38,
-            peripherals.GPIO40,
-            peripherals.GPIO41,
-            peripherals.GPIO42,
-            peripherals.GPIO47,
-            peripherals.GPIO48,
+            peripherals.GPIO16, // left
+            peripherals.GPIO15, // up
+            peripherals.GPIO18, // down
+            peripherals.GPIO17, // right
+            peripherals.GPIO6,  // a
+            peripherals.GPIO7,  // b
+            peripherals.GPIO4,  // start
+            peripherals.GPIO5,  // select
         );
 
         // SD cards release MISO between bytes; pull it up so idle reads as 0xFF instead of floating.
         // `Input` hands SPI a frozen signal, so `with_miso` keeps this pull.
         let sd_miso = Input::new(
-            peripherals.GPIO4,
+            peripherals.GPIO13,
             InputConfig::default().with_pull(Pull::Up),
         );
-        let sd_cs_pin = peripherals.GPIO2;
-
-        let spi = Spi::new(peripherals.SPI2, spi_config(SPI_INIT_FREQUENCY))
-            .expect("invalid SPI config")
-            .with_sck(peripherals.GPIO5)
-            .with_mosi(peripherals.GPIO6)
-            .with_miso(sd_miso);
-
-        static SPI_BUS: StaticCell<RefCell<BoardSpiBus>> = StaticCell::new();
-        let bus = SPI_BUS.init(RefCell::new(spi));
 
         // Deselect both devices before any traffic, so the SD card never sees screen commands.
-        let screen_cs = Output::new(peripherals.GPIO7, Level::High, OutputConfig::default());
-        let sd_cs = Output::new(sd_cs_pin, Level::High, OutputConfig::default());
+        let screen_cs = Output::new(peripherals.GPIO10, Level::High, OutputConfig::default());
+        let sd_cs = Output::new(peripherals.GPIO14, Level::High, OutputConfig::default());
+
+        let spi = Spi::new(peripherals.SPI2, Default::default())
+            .expect("invalid SPI config")
+            .with_sck(peripherals.GPIO12)
+            .with_mosi(peripherals.GPIO11)
+            .with_miso(sd_miso)
+            .with_dma(peripherals.DMA_CH0);
+        let buffers = [
+            dma_tx_buffer!(PIXEL_BUFFER_LEN).unwrap(),
+            dma_tx_buffer!(PIXEL_BUFFER_LEN).unwrap(),
+        ];
+
+        static SPI_BUS: StaticCell<RefCell<Bus>> = StaticCell::new();
+        let bus = SPI_BUS.init(RefCell::new(Bus::new(spi, buffers, screen_cs)));
 
         let sd_card = init_sd_card(bus, sd_cs);
-
-        bus.borrow_mut()
-            .apply_config(&spi_config(SPI_FREQUENCY))
-            .expect("invalid SPI config");
-
-        let screen = init_screen(bus, screen_cs, peripherals.GPIO19, peripherals.GPIO20);
+        let screen = init_screen(bus, peripherals.GPIO8, peripherals.GPIO9);
         let flash = FlashStorage::new(peripherals.FLASH);
 
         info!("board initialized");
@@ -93,32 +86,37 @@ impl Board {
     }
 }
 
-fn init_sd_card(bus: &'static RefCell<BoardSpiBus>, cs: Output<'static>) -> BoardSdCard {
-    let device = RefCellDevice::new(bus, cs, Delay::new()).unwrap();
-    let sd_card = SdCard::new(device, Delay::new());
-    match sd_card.num_bytes() {
-        Ok(bytes) => info!("SD card: {} MiB", bytes / (1024 * 1024)),
-        Err(e) => warn!("SD card init failed: {e:?}"),
+/// Must run before the screen's first command: until the card is in SPI mode, it reads commands
+/// whatever its CS. The rest of the initialization is left to [`mount_sd_card`], because it takes
+/// seconds to time out when there's no card, and the screen would stay blank meanwhile.
+fn init_sd_card(bus: SharedBus, cs: Output<'static>) -> BoardSdCard {
+    let sd_card = SdCard::new(SdDevice::new(bus, cs), Delay::new());
+    if !sd_card.spi(SdDevice::reset) {
+        warn!("no SD card");
     }
     sd_card
 }
 
+/// Initializes the SD card from scratch, so it can also be one inserted or swapped since. Returns
+/// its size in bytes. Fails quickly when there's no card.
+pub fn mount_sd_card(sd_card: &BoardSdCard) -> Result<u64, SdCardError> {
+    sd_card.mark_card_uninit();
+    sd_card.spi(SdDevice::slow_down);
+    if !sd_card.spi(SdDevice::reset) {
+        return Err(SdCardError::CardNotFound);
+    }
+    let bytes = sd_card.num_bytes()?;
+    sd_card.spi(SdDevice::speed_up);
+    info!("SD card: {} MiB", bytes / (1024 * 1024));
+    Ok(bytes)
+}
+
 fn init_screen(
-    bus: &'static RefCell<BoardSpiBus>,
-    cs: Output<'static>,
+    bus: SharedBus,
     dc: impl OutputPin + 'static,
     rst: impl OutputPin + 'static,
 ) -> BoardScreen {
-    let device = RefCellDevice::new(bus, cs, Delay::new()).unwrap();
     let dc = Output::new(dc, Level::Low, OutputConfig::default());
     let rst = Output::new(rst, Level::Low, OutputConfig::default());
-    static SCREEN_BUFFER: ConstStaticCell<[u8; 512]> = ConstStaticCell::new([0; 512]);
-    Screen::init(device, dc, rst, SCREEN_BUFFER.take(), &mut Delay::new())
-        .expect("screen init failed")
-}
-
-fn spi_config(frequency: Rate) -> Config {
-    Config::default()
-        .with_frequency(frequency)
-        .with_mode(Mode::_0)
+    Screen::new(ScreenInterface::new(bus, dc), rst)
 }

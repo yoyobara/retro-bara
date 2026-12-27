@@ -1,6 +1,14 @@
 [workspace]
 resolver = "2"
-members = ["crates/board", "crates/launcher", "crates/retro", "crates/games/demo"]
+members = [
+  "crates/board",
+  "crates/launcher",
+  "crates/retro",
+  "crates/games/snake",
+  "crates/games/pong",
+  "crates/games/simon",
+  "crates/games/stacker",
+]
 
 [workspace.dependencies]
 board = { path = "crates/board" }
@@ -23,7 +31,6 @@ esp-backtrace = { version = "0.20.0", features = [
 esp-println = { version = "0.18.0", features = ["esp32s3", "log-04"] }
 embedded-graphics = "0.8"
 embedded-graphics-core = "0.4"
-embedded-layout = "0.4.2"
 embedded-text = "0.7.3"
 static_cell = "2.1.1"
 log = "0.4.27"
@@ -34,10 +41,10 @@ toml = { version = "1.2", default-features = false, features = ["serde", "parse"
 
 
 [profile.dev]
-opt-level = "s"
+opt-level = 3
 
 [profile.release]
 codegen-units = 1
 debug = 2
 lto = 'fat'
-opt-level = 's'
+opt-level = 3

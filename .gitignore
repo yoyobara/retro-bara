@@ -25,5 +25,5 @@ target/
 # Ignore .DS_Store file in mac
 **/.DS_Store
 
-# Packaged games (`retroctl package`)
+# Packaged games (`retroctl package`, scripts/package.sh)
 dist/

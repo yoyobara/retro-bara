@@ -1,0 +1,13 @@
+[package]
+name = "snake"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+retro.workspace = true
+
+[package.metadata.retro]
+name = "Snake"
+author = "Yotam Barak"
+description = "Eat apples, grow longer, and don't bite yourself or the walls."
+icon = "icon.png"

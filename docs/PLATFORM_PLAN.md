@@ -37,7 +37,7 @@ impl Game for Snake {
     const FPS: u32 = 30;                          // default 30
     fn init(ctx: &mut Context) -> Self { … }       // can call ctx.save().load(..)
     fn update(&mut self, ctx: &mut Context) { … }  // ctx.input().pressed(Button::A), ctx.frame(), ctx.save()
-    fn draw(&mut self, gfx: &mut Gfx) { … }        // gfx: DrawTarget<Color = Rgb565>, 240×320
+    fn draw(&mut self, gfx: &mut Gfx) { … }        // gfx: DrawTarget<Color = Rgb565>, 320×240
 }
 
 retro::game!(Snake);   // optional: retro::game!(Snake, heap = 96 * 1024);
@@ -69,8 +69,8 @@ Move `-Tlinkall.x` from `crates/launcher/build.rs` into `.cargo/config.toml` `[t
 5. Exit combo: Start+Select held for ~1 s → `system::exit_to_launcher`.
 
 ### Framebuffer + dirty tiles (`gfx.rs`)
-- `static FB: ConstStaticCell<[u16; 240*320]>`: 150 KiB, zero-initialised, so it goes in `.bss`.
-- 16×16 tiles → a 15×20 grid. It keeps a `touched` bitset (300 bits) and a `sent: [u32; 300]` per-tile checksum.
+- `static FB: ConstStaticCell<[u16; 320*240]>`: 150 KiB, zero-initialised, so it goes in `.bss`.
+- 16×16 tiles → a 20×15 grid. It keeps a `touched` bitset (300 bits) and a `sent: [u32; 300]` per-tile checksum.
 - Every draw call clips, writes pixels and marks the tiles it covers as touched. `fill_solid` writes whole rows at a time.
 - `present()`: for each touched tile it computes a cheap checksum (FNV or adler-style) and compares it with `sent`. That filters out "clear and redraw the same thing" frames. Runs of changed tiles in the same tile row are merged into one rectangle and sent with one `screen.fill_contiguous(rect, iter)`. That is one address window per run, so mipidsi streams it through its 512 B buffer. Then `touched` is cleared.
 - Later optimisation, outside v1: raise the SPI clock for screen writes (the SD card limits the shared bus to 20 MHz) by switching frequency around SD access in `board`.
@@ -101,11 +101,8 @@ description = "Eat apples, don't eat yourself."
 icon = "icon.png"
 ```
 
-## Example game
-`crates/games/demo`: a box moved with the D-pad, a counter saved with A, B to reload it, plus an FPS/frame readout. It serves as the template and as the end-to-end test. Add it to workspace `members`. `flash.sh` already sends any non-launcher ELF to `ota_0`.
-
 ## Files to change
-- **New:** `crates/retro/**`, `crates/games/demo/**`, `scripts/package.sh`
+- **New:** `crates/retro/**`, `scripts/package.sh`
 - `Cargo.toml`: add members, plus `retro = { path = "crates/retro" }` in workspace deps
 - `.cargo/config.toml`: add `-Tlinkall.x` to rustflags. `crates/launcher/build.rs`: drop that line
 - `crates/board/src/lib.rs`: optionally take `NoClock` (moved from `launcher/src/games.rs`)
@@ -113,9 +110,6 @@ icon = "icon.png"
 - `.gitignore`: `dist/`
 
 ## Verification
-1. `cargo build --release -p retro -p demo -p launcher` succeeds. `cargo clippy` is clean.
-2. `cargo run --release -p demo` flashes to `ota_0` and boots straight in. Check that the box moves smoothly and the FPS readout shows the target with small redraws. Logs over the serial monitor should show how many tiles are sent per frame.
-3. Hold Start+Select → the console resets into the launcher.
-4. `scripts/package.sh demo` → copy `dist/GAMES/DEMO/` to the SD card → the launcher lists it with its icon, metadata and description, and launches it.
-5. In the demo: save with A, exit to the launcher, relaunch, press B → the counter is restored. `SAVE.DAT` is on the card.
-6. Re-flash the launcher with `cargo run -p launcher` and confirm it still boots (linker-script move).
+1. `cargo build --release -p retro -p launcher` succeeds. `cargo clippy` is clean.
+2. Hold Start+Select → the console resets into the launcher.
+3. Re-flash the launcher with `cargo run -p launcher` and confirm it still boots (linker-script move).

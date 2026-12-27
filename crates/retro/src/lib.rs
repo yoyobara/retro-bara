@@ -2,6 +2,8 @@
 
 mod context;
 mod gfx;
+mod system;
+pub mod text;
 
 // Linked here so games get a panic handler without depending on it themselves.
 use esp_backtrace as _;
@@ -11,7 +13,8 @@ pub use board::Button;
 pub use embedded_graphics;
 
 pub mod prelude {
-    pub use crate::{Button, Context, Game, Gfx};
+    pub use crate::{Button, Context, Game, Gfx, text::StrBuf};
+    pub use core::fmt::Write as _;
     pub use embedded_graphics::pixelcolor::Rgb565;
     pub use embedded_graphics::prelude::*;
 }
@@ -24,6 +27,8 @@ pub mod __private {
     pub use esp_bootloader_esp_idf;
     pub use esp_hal;
     pub use esp_println;
+
+    pub use crate::system::{ExitCombo, exit_to_launcher};
 }
 
 pub trait Game {
@@ -55,18 +60,31 @@ macro_rules! retro_game {
                     esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
                 $crate::__private::esp_alloc::heap_allocator!(size: 72 * 1024);
 
-                let board = $crate::__private::board::Board::new(peripherals);
+                let $crate::__private::board::Board {
+                    mut buttons,
+                    screen,
+                    // Kept alive (not dropped) for the whole run.
+                    sd_card: _sd_card,
+                    mut flash,
+                } = $crate::__private::board::Board::new(peripherals);
 
                 let mut context = Context::new();
                 let mut game = <super::__RetroGame as Game>::init(&mut context);
-                let mut gfx = Gfx::new(board.screen);
+                let mut gfx = Gfx::new(screen);
 
                 let frame_time = esp_hal::time::Duration::from_micros(
                     1_000_000 / <super::__RetroGame as Game>::FPS as u64,
                 );
                 let mut next = esp_hal::time::Instant::now() + frame_time;
+                let mut exit_combo =
+                    $crate::__private::ExitCombo::new(<super::__RetroGame as Game>::FPS);
 
                 loop {
+                    let input = buttons.update();
+                    if exit_combo.update(&input) {
+                        $crate::__private::exit_to_launcher(&mut flash);
+                    }
+                    context.set_input(input);
                     game.update(&mut context);
                     game.draw(&mut gfx);
 

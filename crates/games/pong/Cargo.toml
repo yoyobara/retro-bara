@@ -1,0 +1,13 @@
+[package]
+name = "pong"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+retro.workspace = true
+
+[package.metadata.retro]
+name = "Pong"
+author = "Yotam Barak"
+description = "Classic paddle tennis against the CPU. First to 7 points wins."
+icon = "icon.png"

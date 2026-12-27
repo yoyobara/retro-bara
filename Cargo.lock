@@ -267,13 +267,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "demo"
-version = "0.1.0"
-dependencies = [
- "retro",
-]
-
-[[package]]
 name = "digest"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -520,27 +513,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2564b9f813c544241430e147d8bc454815ef9ac998878d30cc3055449f7fd4c0"
 dependencies = [
  "embedded-io 0.7.1",
-]
-
-[[package]]
-name = "embedded-layout"
-version = "0.4.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9a90553247f2b05c59ac7894ea13d830636c2b1203fa03bff400eddbd1fa9f52"
-dependencies = [
- "embedded-graphics",
- "embedded-layout-macros",
-]
-
-[[package]]
-name = "embedded-layout-macros"
-version = "0.3.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4f6e621fe4c7e05b695274b722dc0a60bacd1c8696b58191baa0154713d52400"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.119",
 ]
 
 [[package]]
@@ -1149,7 +1121,6 @@ version = "0.1.0"
 dependencies = [
  "board",
  "embedded-graphics",
- "embedded-layout",
  "embedded-sdmmc",
  "embedded-storage",
  "embedded-text",
@@ -1162,6 +1133,7 @@ dependencies = [
  "log",
  "serde",
  "sha2",
+ "static_cell",
  "toml",
 ]
 
@@ -1262,6 +1234,13 @@ name = "pin-project-lite"
 version = "0.2.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd"
+
+[[package]]
+name = "pong"
+version = "0.1.0"
+dependencies = [
+ "retro",
+]
 
 [[package]]
 name = "portable-atomic"
@@ -1505,6 +1484,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "simon"
+version = "0.1.0"
+dependencies = [
+ "retro",
+]
+
+[[package]]
+name = "snake"
+version = "0.1.0"
+dependencies = [
+ "retro",
+]
+
+[[package]]
 name = "somni-expr"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1535,6 +1528,13 @@ name = "stable_deref_trait"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
+
+[[package]]
+name = "stacker"
+version = "0.1.0"
+dependencies = [
+ "retro",
+]
 
 [[package]]
 name = "static_cell"

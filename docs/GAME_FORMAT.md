@@ -147,6 +147,30 @@ with open("ICON.RAW", "wb") as f:
         f.write(px.to_bytes(2, "big"))
 ```
 
+## Packaging with `scripts/package.sh`
+
+For games in this workspace, `scripts/package.sh <package>` does all of the above.
+It builds the game, writes `GAME.BIN`, `GAME.TOM` (with the `sha256`) and `ICON.RAW`,
+and checks every limit in this document. The result goes in `dist/GAMES/<ID>/`, where
+`<ID>` is the package name in upper case. Copy `dist/GAMES/` to the card's root.
+
+The metadata comes from the game's `Cargo.toml`. The version is the package version:
+
+```toml
+[package.metadata.retro]
+name = "Snake"                # required
+author = "Yotam Barak"        # optional
+description = "Eat apples..." # optional
+icon = "icon.png"             # optional, a 64×64 image, relative to the crate
+```
+
+## Returning to the launcher
+
+Games built with `retro` return to the launcher when **Start + Select** are held for
+one second. The console erases the `otadata` partition and resets, and with no valid
+`otadata` the bootloader starts the launcher in `factory`. The game is still in `ota_0`,
+so launching it again from the menu skips the flash when `GAME.BIN` hasn't changed.
+
 ## Checklist
 
 Before copying a game to the card, check that:
