@@ -42,35 +42,35 @@ impl Board {
     /// Panics if called more than once.
     pub fn new(peripherals: Peripherals) -> Self {
         let buttons = Buttons::new(
-            peripherals.GPIO33,
-            peripherals.GPIO39,
-            peripherals.GPIO38,
-            peripherals.GPIO40,
-            peripherals.GPIO41,
-            peripherals.GPIO42,
-            peripherals.GPIO47,
-            peripherals.GPIO48,
+            peripherals.GPIO16, // left
+            peripherals.GPIO15, // up
+            peripherals.GPIO18, // down
+            peripherals.GPIO17, // right
+            peripherals.GPIO6,  // a
+            peripherals.GPIO7,  // b
+            peripherals.GPIO4,  // start
+            peripherals.GPIO5,  // select
         );
 
         // SD cards release MISO between bytes; pull it up so idle reads as 0xFF instead of floating.
         // `Input` hands SPI a frozen signal, so `with_miso` keeps this pull.
         let sd_miso = Input::new(
-            peripherals.GPIO4,
+            peripherals.GPIO13,
             InputConfig::default().with_pull(Pull::Up),
         );
-        let sd_cs_pin = peripherals.GPIO2;
+        let sd_cs_pin = peripherals.GPIO14;
 
         let spi = Spi::new(peripherals.SPI2, spi_config(SPI_INIT_FREQUENCY))
             .expect("invalid SPI config")
-            .with_sck(peripherals.GPIO5)
-            .with_mosi(peripherals.GPIO6)
+            .with_sck(peripherals.GPIO12)
+            .with_mosi(peripherals.GPIO11)
             .with_miso(sd_miso);
 
         static SPI_BUS: StaticCell<RefCell<BoardSpiBus>> = StaticCell::new();
         let bus = SPI_BUS.init(RefCell::new(spi));
 
         // Deselect both devices before any traffic, so the SD card never sees screen commands.
-        let screen_cs = Output::new(peripherals.GPIO7, Level::High, OutputConfig::default());
+        let screen_cs = Output::new(peripherals.GPIO10, Level::High, OutputConfig::default());
         let sd_cs = Output::new(sd_cs_pin, Level::High, OutputConfig::default());
 
         let sd_card = init_sd_card(bus, sd_cs);
@@ -79,7 +79,7 @@ impl Board {
             .apply_config(&spi_config(SPI_FREQUENCY))
             .expect("invalid SPI config");
 
-        let screen = init_screen(bus, screen_cs, peripherals.GPIO19, peripherals.GPIO20);
+        let screen = init_screen(bus, screen_cs, peripherals.GPIO8, peripherals.GPIO9);
         let flash = FlashStorage::new(peripherals.FLASH);
 
         info!("board initialized");
