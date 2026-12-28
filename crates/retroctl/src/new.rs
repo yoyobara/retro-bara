@@ -155,7 +155,7 @@ opt-level = \"s\"
 }
 
 fn main_rs(package: &str, name: &str) -> String {
-    let ty = type_name(package);
+    let ty = struct_name(package);
     format!(
         r#"#![no_std]
 #![no_main]
@@ -245,6 +245,18 @@ fn type_name(package: &str) -> String {
     title_case(package).replace(' ', "")
 }
 
+/// The name of the game's struct: `snake` → `SnakeGame`, `my-game` → `MyGame`, `game` →
+/// `GameGame`. Nothing in scope in the template ends in `Game` except the `Game` trait itself, so
+/// this name never shadows one the template uses.
+fn struct_name(package: &str) -> String {
+    let ty = type_name(package);
+    if ty.ends_with("Game") && ty != "Game" {
+        ty
+    } else {
+        ty + "Game"
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -254,6 +266,18 @@ mod tests {
         assert_eq!(title_case("my-game_2"), "My Game 2");
         assert_eq!(type_name("snake"), "Snake");
         assert_eq!(type_name("my-game"), "MyGame");
+    }
+
+    #[test]
+    fn struct_names_end_in_game() {
+        assert_eq!(struct_name("snake"), "SnakeGame");
+        assert_eq!(struct_name("text"), "TextGame");
+        assert_eq!(struct_name("self"), "SelfGame");
+        assert_eq!(struct_name("my-game"), "MyGame");
+        assert_eq!(struct_name("game"), "GameGame");
+        let main = main_rs("game", "Game");
+        assert!(main.contains("impl Game for GameGame"));
+        assert!(main.contains("retro::retro_game!(GameGame);"));
     }
 
     #[test]
