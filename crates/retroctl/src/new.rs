@@ -141,7 +141,8 @@ fn cargo_toml(package: &str, meta: &Meta, retro_dep: &str) -> String {
         Some(d) => out += &format!("description = {}\n", quote(d)),
         None => out += "# description = \"Up to 128 characters, shown on the detail screen.\"\n",
     }
-    out += "icon = \"icon.png\"\n\n";
+    out += "icon = \"icon.png\"\n";
+    out += "# banner = \"banner.png\"  # 160x120, shown in the menu instead of the icon\n\n";
     out += "\
 # Unoptimised builds are too big and slow for the console.
 [profile.dev]

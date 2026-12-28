@@ -5,7 +5,7 @@ can list them, show them in the menu, and flash them into the `ota_0` partition.
 
 > You rarely need to build these files by hand. `retroctl package` produces them from a
 > game crate, `retroctl deploy <card>` copies them to a mounted card, and `retroctl check`
-> validates a card against the rules below. See [`crates/retroctl`](crates/retroctl/README.md).
+> validates a card against the rules below. See [`crates/retroctl`](../crates/retroctl/README.md).
 
 ## Card layout
 
@@ -18,7 +18,8 @@ Every game lives in its own directory under `GAMES/` in the card's root:
     ├── SNAKE/
     │   ├── GAME.TOM
     │   ├── GAME.BIN
-    │   └── ICON.RAW
+    │   ├── ICON.RAW
+    │   └── BANNER.RAW
     └── TETRIS/
         ├── GAME.TOM
         ├── GAME.BIN
@@ -36,14 +37,15 @@ The launcher uses `embedded-sdmmc`, which only understands **8.3 short file name
   not change between versions of the same game.
 - Hidden entries and entries that aren't directories are ignored inside `GAMES/`.
 
-A game directory **must** contain the three files below. A directory missing any of
-them is skipped (and logged) by the launcher.
+A game directory holds the files below. A directory missing a required one is skipped
+(and logged) by the launcher.
 
-| File       | Required | Contents                                   |
-| ---------- | -------- | ------------------------------------------ |
-| `GAME.TOM` | yes      | Metadata, TOML-like `key = value` text     |
-| `GAME.BIN` | yes      | ESP32-S3 application image                 |
-| `ICON.RAW` | yes      | 64×64 icon, raw RGB565 big-endian pixels   |
+| File         | Required | Contents                                              |
+| ------------ | -------- | ----------------------------------------------------- |
+| `GAME.TOM`   | yes      | Metadata, a TOML file                                 |
+| `GAME.BIN`   | yes      | ESP32-S3 application image                            |
+| `ICON.RAW`   | yes      | 64×64 icon, raw RGB565 big-endian pixels              |
+| `BANNER.RAW` | no       | 160×120 cover picture, in the same format as the icon |
 
 Any other files in the directory are ignored and may be used by the game itself
 (save data, levels, assets).
@@ -97,12 +99,13 @@ not a raw ELF and not a merged image containing a bootloader or partition table.
 Requirements:
 
 - Built for `esp32s3` (target `xtensa-esp32s3-none-elf`).
-- Must include an app descriptor (`esp_app_desc!()` from `esp-bootloader-esp-idf`),
-  otherwise the second-stage bootloader refuses to boot it.
+- Must include an app descriptor, otherwise the second-stage bootloader refuses to boot
+  it. `retro_game!` adds it; a game that doesn't use `retro` needs `esp_app_desc!()` from
+  `esp-bootloader-esp-idf`.
 - Size must not exceed the `ota_0` partition: **0xEE0000 bytes (15 232 KiB)**.
   See `partitions.csv`.
-- Should use the `board` crate for hardware access so pin assignments stay in sync
-  with the launcher.
+- Should be built with the `retro` crate, which keeps pin assignments in sync with the
+  launcher and adds the [exit combo](#returning-to-the-launcher).
 
 Producing it from an ELF with `espflash`:
 
@@ -125,8 +128,9 @@ straight to the display without decoding:
 - Order: row-major, top-left pixel first, no padding between rows.
 - File size: exactly **8 192 bytes** (64 × 64 × 2). Any other size is rejected
   and a placeholder icon is shown instead.
-- No transparency: draw the background colour you want into the icon itself
-  (the menu background is black, `0x0000`).
+- No transparency: draw the background colour you want into the icon itself. The menu
+  shows the icon on the label of a cartridge, inside a coloured border. `retroctl` draws
+  transparent pixels of a PNG over black.
 
 Converting a PNG with `ffmpeg`:
 
@@ -147,22 +151,43 @@ with open("ICON.RAW", "wb") as f:
         f.write(px.to_bytes(2, "big"))
 ```
 
-## Packaging with `scripts/package.sh`
+## `BANNER.RAW` — the cover (optional)
 
-For games in this workspace, `scripts/package.sh <package>` does all of the above.
-It builds the game, writes `GAME.BIN`, `GAME.TOM` (with the `sha256`) and `ICON.RAW`,
-and checks every limit in this document. The result goes in `dist/GAMES/<ID>/`, where
-`<ID>` is the package name in upper case. Copy `dist/GAMES/` to the card's root.
+A picture that fills the game's whole cover in the menu. Without one, the launcher draws a
+cartridge with the icon on its label. `ICON.RAW` is required either way.
+
+- Size: **160 × 120** pixels.
+- Pixel format and order: the same as `ICON.RAW`.
+- File size: exactly **38 400 bytes** (160 × 120 × 2). Any other size is ignored and the
+  cartridge is shown instead.
+
+The conversions above work for it too, with `160:120` or `(160, 120)` as the size.
+
+## Packaging
+
+`retroctl package`, run in a game's directory, does all of the above. It builds the game,
+writes the files to `dist/GAMES/<ID>/` in that directory, where `<ID>` is the package name in
+upper case, and stops if a limit in this document is broken. Copy `dist/GAMES/` to the card's
+root, or let `retroctl deploy <card>` do it.
 
 The metadata comes from the game's `Cargo.toml`. The version is the package version:
 
 ```toml
 [package.metadata.retro]
-name = "Snake"                # required
-author = "Yotam Barak"        # optional
-description = "Eat apples..." # optional
-icon = "icon.png"             # optional, a 64×64 image, relative to the crate
+name = "Snake"                # default: the package name
+author = "Yotam Barak"        # default: the first of the package's authors
+description = "Eat apples..." # default: the package description
+icon = "icon.png"             # default: a generated placeholder
+banner = "banner.png"         # default: no banner
 ```
+
+The image paths are relative to the crate. `retroctl` reads PNGs and scales them if they
+aren't the right size.
+
+For games in this workspace there is also `scripts/package.sh <package>`, which needs `jq` and
+`ffmpeg` instead of `retroctl`. It reads the same metadata but has no defaults: `name` is
+required, and a missing icon becomes a black square. Its output goes in `dist/` in the
+repo's root.
 
 ## Returning to the launcher
 
@@ -177,6 +202,7 @@ Before copying a game to the card, check that:
 
 - [ ] Directory is `GAMES/<ID>/` with an upper-case id of at most 8 characters.
 - [ ] `GAME.TOM` has `format = 1`, `name`, `version` and `sha256`.
-- [ ] `GAME.BIN` is an ESP32-S3 app image no larger than 7 040 KiB.
+- [ ] `GAME.BIN` is an ESP32-S3 app image no larger than 15 232 KiB.
 - [ ] `sha256` in `GAME.TOM` matches `sha256sum GAME.BIN`.
 - [ ] `ICON.RAW` is exactly 8 192 bytes.
+- [ ] `BANNER.RAW`, if there is one, is exactly 38 400 bytes.

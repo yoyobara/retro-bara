@@ -52,14 +52,16 @@ or `--retro-git <url>` to use a fork.
 | `retroctl build`                 | Runs `cargo build --release` (`--debug` builds the debug profile instead)     |
 | `retroctl run [-- args]`         | Builds the game, flashes it to the console's game slot (`ota_0`) and opens the monitor |
 | `retroctl flash <elf> [args]`    | Flashes an already built ELF; this is the cargo runner in new projects       |
-| `retroctl package`               | Writes `dist/GAMES/<ID>/{GAME.TOM,GAME.BIN,ICON.RAW}` (change the output folder with `-o`) |
+| `retroctl package`               | Writes `dist/GAMES/<ID>/{GAME.TOM,GAME.BIN,ICON.RAW}`, plus `BANNER.RAW` if the game has a banner (change the output folder with `-o`) |
 | `retroctl deploy <card>`         | Packages the game, copies it to `<card>/GAMES/<ID>/`, then checks it          |
 | `retroctl check [path]`          | Checks a card, a `dist/` folder or one game folder against the launcher's rules |
 
 `new`, `flash` and `check <path>` work anywhere; the others need to run inside a game.
 
-Flashing writes only `ota_0`, so the launcher in `factory` stays installed.
-`deploy` only overwrites the three game files, so a game's `SAVE.DAT` and any
+Flashing writes the game to `ota_0` and selects it in `otadata`, so the console starts it
+right away. It also refreshes the bootloader and partition table, but the launcher in
+`factory` stays installed: hold **Start + Select** to return to it.
+`deploy` only overwrites the files `package` writes, so a game's `SAVE.DAT` and any
 other files it keeps on the card are left alone.
 
 ## Game metadata
@@ -77,10 +79,11 @@ name = "Snake"                                   # max 24, printable ASCII (defa
 author = "Someone"                               # max 24 (default: first of package.authors)
 description = "Eat apples, don't eat yourself."  # max 128 (default: package.description)
 icon = "icon.png"                                # a PNG, scaled to 64x64 if needed
+banner = "banner.png"                            # optional PNG, scaled to 160x120 if needed
 ```
 
-With no `icon`, packaging generates a coloured placeholder tile. See
-[`GAME_FORMAT.md`](../../GAME_FORMAT.md) for the card format these rules come from.
+With no `icon`, packaging generates a coloured placeholder tile. A `banner` is shown in
+the launcher's menu instead of the icon. See [`GAME_FORMAT.md`](../../docs/GAME_FORMAT.md) for the card format these rules come from.
 
 ## Developing retroctl
 

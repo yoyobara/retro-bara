@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds a game and lays it out for the SD card, see GAME_FORMAT.md.
 # Usage: scripts/package.sh <game-package>
-# Output: dist/GAMES/<ID>/{GAME.BIN,GAME.TOM,ICON.RAW}, ready to copy to the card's root.
+# Output: dist/GAMES/<ID>/{GAME.BIN,GAME.TOM,ICON.RAW} and BANNER.RAW if there's a banner, ready to copy to the card's root.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -26,6 +26,7 @@ name="$(field .metadata.retro.name)"
 author="$(field .metadata.retro.author)"
 description="$(field .metadata.retro.description)"
 icon="$(field .metadata.retro.icon)"
+banner="$(field .metadata.retro.banner)"
 manifest_dir="$(dirname "$(field .manifest_path)")"
 
 id="${pkg^^}"
@@ -70,5 +71,11 @@ else
     head -c 8192 /dev/zero >"$out/ICON.RAW"
 fi
 (( $(stat -c %s "$out/ICON.RAW") == 8192 )) || die "ICON.RAW is not 8192 bytes"
+
+if [[ -n "$banner" ]]; then
+    ffmpeg -loglevel error -y -i "$manifest_dir/$banner" -vf scale=160:120:flags=neighbor \
+        -f rawvideo -pix_fmt rgb565be "$out/BANNER.RAW"
+    (( $(stat -c %s "$out/BANNER.RAW") == 38400 )) || die "BANNER.RAW is not 38400 bytes"
+fi
 
 echo "Packaged $name $version -> ${out#"$root"/}"

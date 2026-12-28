@@ -6,8 +6,8 @@ use std::path::Path;
 use anyhow::{Context, Result, bail};
 
 use crate::format::{
-    self, BIN_FILE, FORMAT_VERSION, GAMES_DIR, ICON_FILE, ICON_LEN, IMAGE_MAGIC, MAX_BIN_LEN,
-    MAX_TOM_LEN, META_FILE, Meta,
+    self, BANNER_FILE, BANNER_LEN, BIN_FILE, FORMAT_VERSION, GAMES_DIR, ICON_FILE, ICON_LEN,
+    IMAGE_MAGIC, MAX_BIN_LEN, MAX_TOM_LEN, META_FILE, Meta,
 };
 
 #[derive(Default)]
@@ -117,6 +117,16 @@ pub fn check_game(dir: &Path) -> Report {
         )),
         Ok(_) => {}
         Err(e) => report.errors.push(format!("{ICON_FILE}: {e}")),
+    }
+
+    // Optional, so it's fine if there isn't one.
+    if let Ok(m) = fs::metadata(dir.join(BANNER_FILE))
+        && m.len() as usize != BANNER_LEN
+    {
+        report.warnings.push(format!(
+            "{BANNER_FILE} is {} bytes, not {BANNER_LEN}: the launcher shows the icon instead",
+            m.len()
+        ));
     }
 
     report
