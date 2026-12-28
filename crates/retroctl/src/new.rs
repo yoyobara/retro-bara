@@ -86,7 +86,7 @@ pub fn create(new: NewGame) -> Result<()> {
     fs::write(dir.join(".gitignore"), "/target\n/dist\n")?;
     fs::write(dir.join("src/main.rs"), main_rs(package, &meta.name))?;
     let id = package.to_ascii_uppercase();
-    icon::placeholder(&id)
+    icon::placeholder(&id, &meta.name)
         .save(dir.join("icon.png"))
         .context("writing icon.png")?;
     icon::placeholder_banner(&id, &meta.name)

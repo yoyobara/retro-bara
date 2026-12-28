@@ -193,13 +193,14 @@ The metadata comes from the game's `Cargo.toml`. The version is the package vers
 name = "Snake"                # default: the package name
 author = "Yotam Barak"        # default: the first of the package's authors
 description = "Eat apples..." # default: the package description
-icon = "icon.png"             # default: a generated placeholder
+icon = "icon.png"             # default: a generated placeholder with the name's first letter
 banner = "banner.png"         # default: no banner
 ```
 
 The image paths are relative to the crate. `retroctl` reads PNGs and scales them (nearest
-neighbour) if they aren't the right size. `retroctl new` generates an `icon.png` and a
-`banner.png` with the game's name, both in a colour picked from its id, for you to replace.
+neighbour) if they aren't the right size. `retroctl new` generates an `icon.png` with the first
+letter of the game's name and a `banner.png` with all of it, both in a colour picked from its
+id, for you to replace. A game with no `icon` gets the same generated icon when packaged.
 
 For games in this workspace there is also `scripts/package.sh <package>`, which needs `jq` and
 `ffmpeg` instead of `retroctl`. It reads the same metadata but has no defaults: `name` is

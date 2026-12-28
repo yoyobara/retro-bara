@@ -48,19 +48,46 @@ fn hue(id: &str) -> f32 {
     (hash % 360) as f32
 }
 
-/// A simple framed tile in the game's colour.
-pub fn placeholder(id: &str) -> RgbImage {
+/// A framed tile in the game's colour, with the first letter of its name (or of its id, for a
+/// name with nothing printable).
+pub fn placeholder(id: &str, name: &str) -> RgbImage {
     let hue = hue(id);
     let accent = hsv(hue, 0.7, 1.0);
     let fill = hsv(hue, 0.6, 0.35);
-    RgbImage::from_fn(ICON_SIZE, ICON_SIZE, |x, y| {
+    let mut img = RgbImage::from_fn(ICON_SIZE, ICON_SIZE, |x, y| {
         let edge = x.min(y).min(ICON_SIZE - 1 - x).min(ICON_SIZE - 1 - y);
         match edge {
             0..=3 => Rgb([0, 0, 0]),
             4..=7 => accent,
             _ => fill,
         }
-    })
+    });
+
+    let Some(letter) = name
+        .chars()
+        .chain(id.chars())
+        .find(|c| c.is_ascii_graphic())
+    else {
+        return img;
+    };
+    // As big as fits inside the frame, which leaves 48 pixels.
+    let scale = 6;
+    let (width, height) = (GLYPH_WIDTH * scale, GLYPH_HEIGHT * scale);
+    let left = ((ICON_SIZE - width) / 2) as i64;
+    let top = ((ICON_SIZE - height) / 2) as i64;
+    let text = letter.to_string();
+    // A shadow of half the banner's, so it stays inside the frame.
+    let offset = scale as i64 / 2;
+    draw_text(
+        &mut img,
+        &text,
+        left + offset,
+        top + offset,
+        scale,
+        hsv(hue, 0.8, 0.1),
+    );
+    draw_text(&mut img, &text, left, top, scale, hsv(hue, 0.1, 1.0));
+    img
 }
 
 /// A cover with the game's name over a sunset in its colour, matching [`placeholder`].
@@ -179,7 +206,26 @@ mod tests {
         let raw = to_raw(&img);
         assert_eq!(raw.len(), ICON_LEN);
         assert_eq!(&raw[..4], &[0xF8, 0x00, 0x00, 0x1F]);
-        assert_eq!(to_raw(&placeholder("DEMO")).len(), ICON_LEN);
+        assert_eq!(to_raw(&placeholder("DEMO", "Demo")).len(), ICON_LEN);
+    }
+
+    #[test]
+    fn icon_shows_the_first_letter() {
+        let snake = placeholder("DEMO", "snake");
+        assert_eq!(snake, placeholder("DEMO", "  Snake 2"));
+        assert_ne!(snake, placeholder("DEMO", "Tetris"));
+        // A name with nothing to draw falls back to the id.
+        assert_eq!(placeholder("DEMO", "  "), placeholder("DEMO", "Demo"));
+        // The letter stays inside the frame.
+        let blank = placeholder("DEMO", "");
+        for y in 0..ICON_SIZE {
+            for x in 0..ICON_SIZE {
+                let edge = x.min(y).min(ICON_SIZE - 1 - x).min(ICON_SIZE - 1 - y);
+                if edge < 8 {
+                    assert_eq!(snake.get_pixel(x, y), blank.get_pixel(x, y));
+                }
+            }
+        }
     }
 
     #[test]

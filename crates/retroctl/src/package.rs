@@ -99,7 +99,7 @@ pub fn package(game: &Game, out: &Path) -> Result<PathBuf> {
                 "warning: {} has no `icon` in [package.metadata.retro], using a placeholder",
                 game.package
             );
-            icon::to_raw(&icon::placeholder(&id))
+            icon::to_raw(&icon::placeholder(&id, &meta.name))
         }
     };
     fs::write(dir.join(ICON_FILE), raw)?;
