@@ -1,7 +1,11 @@
-//! Going back to the launcher.
+//! The game loop's plumbing: pacing, memory, and going back to the launcher.
 
 use board::{Button, ButtonEvents};
+use esp_alloc::{HeapRegion, MemoryCapability};
 use esp_bootloader_esp_idf::partitions::{self, DataPartitionSubType, FlashStorage, PartitionType};
+use esp_hal::peripherals::PSRAM;
+use esp_hal::psram::{Psram, PsramConfig, PsramMode};
+use esp_hal::time::{Duration, Instant};
 use log::{error, info};
 
 /// Buttons held together to go back to the launcher.
@@ -52,4 +56,59 @@ fn erase_otadata(flash: &mut FlashStorage<'_>) -> Result<(), partitions::Error> 
     };
     let len = otadata.len();
     otadata.as_flash_region(flash).erase(0, len)
+}
+
+/// Keeps the game loop at a fixed frame rate.
+pub struct FramePacer {
+    frame_time: Duration,
+    next: Instant,
+}
+
+impl FramePacer {
+    pub fn new(fps: u32) -> Self {
+        let frame_time = Duration::from_micros(1_000_000 / fps.max(1) as u64);
+        Self {
+            frame_time,
+            next: Instant::now() + frame_time,
+        }
+    }
+
+    /// Waits until the current frame's time is up.
+    ///
+    /// A frame that runs a little late is made up for by the next ones, so the rate doesn't
+    /// drift. A frame that runs more than a whole frame late is not: the schedule restarts from
+    /// now, rather than running the frames it missed back to back.
+    pub fn wait(&mut self) {
+        while Instant::now() < self.next {}
+        self.next += self.frame_time;
+        let now = Instant::now();
+        if self.next < now {
+            self.next = now + self.frame_time;
+        }
+    }
+}
+
+/// Adds the module's PSRAM to the heap, after the internal RAM that's already there, so it's
+/// only used once internal RAM runs out.
+pub fn add_psram_to_heap(psram: PSRAM<'static>) {
+    let config = PsramConfig {
+        // The ESP32-S3-N16R8 has octal PSRAM; setting it beats esp-hal's detection.
+        mode: PsramMode::OctalSpi,
+        ..Default::default()
+    };
+    let (start, size) = Psram::new(psram, config).raw_parts();
+    if size == 0 {
+        // esp-hal has logged why.
+        error!("no PSRAM, the heap is internal RAM only");
+        return;
+    }
+    // SAFETY: esp-hal mapped this range for us, and nothing else uses it.
+    unsafe {
+        esp_alloc::HEAP.add_region(HeapRegion::new(
+            start,
+            size,
+            MemoryCapability::External.into(),
+        ));
+    }
+    info!("heap: {} KiB of PSRAM added", size / 1024);
 }

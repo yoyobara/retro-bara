@@ -11,12 +11,15 @@ use esp_backtrace as _;
 pub use crate::{context::Context, gfx::Gfx};
 pub use board::Button;
 pub use embedded_graphics;
+/// Logging to the serial monitor. The level is set by `ESP_LOG` when the game is built.
+pub use log;
 
 pub mod prelude {
     pub use crate::{Button, Context, Game, Gfx, text::StrBuf};
     pub use core::fmt::Write as _;
     pub use embedded_graphics::pixelcolor::Rgb565;
     pub use embedded_graphics::prelude::*;
+    pub use log::{debug, error, info, trace, warn};
 }
 
 /// Used by [`retro_game!`]; not part of the public API.
@@ -28,11 +31,18 @@ pub mod __private {
     pub use esp_hal;
     pub use esp_println;
 
-    pub use crate::system::{ExitCombo, exit_to_launcher};
+    pub use crate::system::{ExitCombo, FramePacer, add_psram_to_heap, exit_to_launcher};
 }
 
+/// A game, run by [`retro_game!`]: `init` once, then `update` and `draw` every frame.
 pub trait Game {
+    /// Frames per second. A frame that takes longer than `1 / FPS` slows the game down.
     const FPS: u32 = 30;
+
+    /// Bytes of internal RAM for the heap. Once they run out, allocations come from the 8 MB of
+    /// PSRAM, which is slower. Internal RAM left out of the heap is still used by statics and
+    /// the stack, so raise this only if the game allocates a lot of small, hot data.
+    const HEAP_SIZE: usize = 72 * 1024;
 
     fn init(ctx: &mut Context) -> Self;
     fn update(&mut self, ctx: &mut Context);
@@ -58,7 +68,9 @@ macro_rules! retro_game {
                 $crate::__private::esp_println::logger::init_logger_from_env();
                 let peripherals =
                     esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
-                $crate::__private::esp_alloc::heap_allocator!(size: 72 * 1024);
+                $crate::__private::esp_alloc::heap_allocator!(
+                    size: <super::__RetroGame as Game>::HEAP_SIZE
+                );
 
                 let $crate::__private::board::Board {
                     mut buttons,
@@ -66,16 +78,16 @@ macro_rules! retro_game {
                     // Kept alive (not dropped) for the whole run.
                     sd_card: _sd_card,
                     mut flash,
+                    psram,
                 } = $crate::__private::board::Board::new(peripherals);
+                $crate::__private::add_psram_to_heap(psram);
 
                 let mut context = Context::new();
                 let mut game = <super::__RetroGame as Game>::init(&mut context);
                 let mut gfx = Gfx::new(screen);
 
-                let frame_time = esp_hal::time::Duration::from_micros(
-                    1_000_000 / <super::__RetroGame as Game>::FPS as u64,
-                );
-                let mut next = esp_hal::time::Instant::now() + frame_time;
+                let mut pacer =
+                    $crate::__private::FramePacer::new(<super::__RetroGame as Game>::FPS);
                 let mut exit_combo =
                     $crate::__private::ExitCombo::new(<super::__RetroGame as Game>::FPS);
 
@@ -89,10 +101,7 @@ macro_rules! retro_game {
                     game.draw(&mut gfx);
 
                     context.increment_frame();
-
-                    // Fixed-step pacing: advance the deadline by one frame so timing doesn't drift.
-                    while esp_hal::time::Instant::now() < next {}
-                    next += frame_time;
+                    pacer.wait();
                 }
             }
         }

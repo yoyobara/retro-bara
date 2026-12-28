@@ -67,6 +67,7 @@ fn main() -> ! {
         screen,
         sd_card,
         flash,
+        psram: _,
     } = board::Board::new(peripherals);
 
     let mut launcher = Launcher {
