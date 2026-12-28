@@ -124,6 +124,8 @@ ESP_LOG = "info"
 fn cargo_toml(package: &str, meta: &Meta, retro_dep: &str) -> String {
     let mut out = format!(
         "[package]\nname = \"{package}\"\nversion = {}\nedition = \"2024\"\n\n\
+         # Its own workspace, so it builds even when created inside another one.\n\
+         [workspace]\n\n\
          # There is no `test` crate for the console's target, so the binary has no test harness.\n\
          [[bin]]\nname = \"{package}\"\npath = \"src/main.rs\"\ntest = false\nbench = false\n\n\
          [dependencies]\nretro = {retro_dep}\n\n\
@@ -296,6 +298,7 @@ mod tests {
         let bin = &table["bin"][0];
         assert_eq!(bin["name"].as_str(), Some("snake"));
         assert_eq!(bin["test"].as_bool(), Some(false));
+        assert!(table["workspace"].as_table().is_some_and(|w| w.is_empty()));
         assert_eq!(
             table["dependencies"]["retro"]["git"].as_str(),
             Some(RETRO_GIT)
