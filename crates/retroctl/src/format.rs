@@ -11,7 +11,7 @@ pub const MAX_DESCRIPTION_LEN: usize = 128;
 pub const MAX_ID_LEN: usize = 8;
 
 /// Size of the `ota_0` partition in `partitions.csv`.
-pub const MAX_BIN_LEN: u64 = 0x6E_0000;
+pub const MAX_BIN_LEN: u64 = 0xEE_0000;
 /// First byte of an ESP-IDF application image.
 pub const IMAGE_MAGIC: u8 = 0xE9;
 

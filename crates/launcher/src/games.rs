@@ -14,7 +14,7 @@ use crate::ui::{Cover, ICON_SIZE};
 
 pub const ICON_LEN: usize = (ICON_SIZE * ICON_SIZE * 2) as usize;
 /// Size of the `ota_0` partition in `partitions.csv`.
-pub const MAX_BIN_LEN: u32 = 0x6E_0000;
+pub const MAX_BIN_LEN: u32 = 0xEE_0000;
 
 const GAMES_DIR: &str = "GAMES";
 const META_FILE: &str = "GAME.TOM";

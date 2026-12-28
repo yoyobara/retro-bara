@@ -12,8 +12,7 @@ use crate::package::run;
 /// The console's partition table; the launcher lives in `factory`, games in `ota_0`.
 const PARTITIONS: &str = include_str!("../../../partitions.csv");
 
-/// The console's flash size (an ESP32-S3-N16R8 module). The partition table only uses the first
-/// 8 MiB of it.
+/// The console's flash size (an ESP32-S3-N16R8 module), which the partition table fills.
 pub const FLASH_SIZE: &str = "16mb";
 
 /// Writes the partition table next to `elf`, in the game's own `target/` directory, for
@@ -46,4 +45,30 @@ pub fn flash(elf: &Path, espflash_args: &[OsString]) -> Result<()> {
             .args(espflash_args),
         "espflash flash (install it with `cargo install espflash`)",
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::format::MAX_BIN_LEN;
+
+    fn parse(n: &str) -> u64 {
+        u64::from_str_radix(n.trim().trim_start_matches("0x"), 16).unwrap()
+    }
+
+    /// `ota_0` must be as big as the packaging limit and end exactly at the end of flash.
+    #[test]
+    fn ota_0_matches_limits() {
+        let ota_0: Vec<&str> = PARTITIONS
+            .lines()
+            .find(|l| l.starts_with("ota_0"))
+            .unwrap()
+            .split(',')
+            .map(str::trim)
+            .collect();
+        let (offset, size) = (parse(ota_0[3]), parse(ota_0[4]));
+        assert_eq!(size, MAX_BIN_LEN);
+        assert_eq!(offset + size, 16 << 20);
+        assert_eq!(FLASH_SIZE, "16mb");
+    }
 }

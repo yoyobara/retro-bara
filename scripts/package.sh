@@ -8,7 +8,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
 pkg="${1:?usage: $0 <game-package>}"
-max_bin=$((0x6E0000))
+max_bin=$((0xEE0000))
 
 die() { echo "error: $*" >&2; exit 1; }
 

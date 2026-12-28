@@ -99,7 +99,7 @@ Requirements:
 - Built for `esp32s3` (target `xtensa-esp32s3-none-elf`).
 - Must include an app descriptor (`esp_app_desc!()` from `esp-bootloader-esp-idf`),
   otherwise the second-stage bootloader refuses to boot it.
-- Size must not exceed the `ota_0` partition: **0x6E0000 bytes (7 040 KiB)**.
+- Size must not exceed the `ota_0` partition: **0xEE0000 bytes (15 232 KiB)**.
   See `partitions.csv`.
 - Should use the `board` crate for hardware access so pin assignments stay in sync
   with the launcher.
