@@ -5,7 +5,7 @@ use esp_bootloader_esp_idf::partitions::{
     self, AppPartitionSubType, DataPartitionSubType, FlashRegion, FlashStorage, PartitionEntry,
     PartitionType,
 };
-use log::info;
+use log::{info, warn};
 use sha2::{Digest as _, Sha256};
 
 use crate::games::{self, Fs, FsError, Game};
@@ -33,6 +33,12 @@ pub enum LaunchError {
     MissingPartition(&'static str),
     SdHashMismatch,
     FlashHashMismatch,
+    /// `GAME.BIN` is bigger than `ota_0` in the partition table on the flash. That means the
+    /// table is older than this launcher, which allows up to `MAX_BIN_LEN`.
+    TooBigForPartition {
+        bin_len: u32,
+        ota_0_len: u32,
+    },
 }
 
 impl From<FsError> for LaunchError {
@@ -55,6 +61,7 @@ impl LaunchError {
             Self::MissingPartition(_) => "Bad partition table",
             Self::SdHashMismatch => "GAME.BIN checksum mismatch",
             Self::FlashHashMismatch => "Flash verification failed",
+            Self::TooBigForPartition { .. } => "Game too big for ota_0",
         }
     }
 }
@@ -78,6 +85,18 @@ pub fn install(
     )?;
 
     let len = game.bin_len;
+    // `load_game` only checked `MAX_BIN_LEN`; the partition on this console is what counts.
+    if len > ota_0.len() {
+        warn!(
+            "{} is {len} bytes but ota_0 holds {}: reflash the launcher to update the partition table",
+            game.id,
+            ota_0.len()
+        );
+        return Err(LaunchError::TooBigForPartition {
+            bin_len: len,
+            ota_0_len: ota_0.len(),
+        });
+    }
     let expected = game.meta.sha256;
     let mut buf = [0; CHUNK_LEN];
 
