@@ -6,6 +6,7 @@ use std::process::Command;
 
 use anyhow::{Context, Result, bail};
 
+use crate::flash;
 use crate::format::{self, BIN_FILE, GAMES_DIR, ICON_FILE, IMAGE_MAGIC, MAX_BIN_LEN, META_FILE};
 use crate::game::Game;
 use crate::icon;
@@ -43,9 +44,21 @@ pub fn package(game: &Game, out: &Path) -> Result<PathBuf> {
         bail!("{} doesn't exist, build it first", elf.display());
     }
     let bin_path = dir.join(BIN_FILE);
+    // Without the console's partition table and flash size, espflash checks the image against
+    // its default 4 MB layout and rejects games that would fit in `ota_0`.
+    let table = flash::partition_table(&elf)?;
     run(
         Command::new("espflash")
-            .args(["save-image", "--chip", "esp32s3"])
+            .args([
+                "save-image",
+                "--chip",
+                "esp32s3",
+                "--flash-size",
+                flash::FLASH_SIZE,
+            ])
+            .arg("--partition-table")
+            .arg(&table)
+            .args(["--target-app-partition", "ota_0"])
             .arg(&elf)
             .arg(&bin_path),
         "espflash save-image (install it with `cargo install espflash`)",
