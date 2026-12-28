@@ -85,9 +85,13 @@ pub fn create(new: NewGame) -> Result<()> {
     fs::write(dir.join(".cargo/config.toml"), cargo_config())?;
     fs::write(dir.join(".gitignore"), "/target\n/dist\n")?;
     fs::write(dir.join("src/main.rs"), main_rs(package, &meta.name))?;
-    icon::placeholder(&package.to_ascii_uppercase())
+    let id = package.to_ascii_uppercase();
+    icon::placeholder(&id, &meta.name)
         .save(dir.join("icon.png"))
         .context("writing icon.png")?;
+    icon::placeholder_banner(&id, &meta.name)
+        .save(dir.join("banner.png"))
+        .context("writing banner.png")?;
     git_init(dir);
     Ok(())
 }
@@ -141,8 +145,9 @@ fn cargo_toml(package: &str, meta: &Meta, retro_dep: &str) -> String {
         Some(d) => out += &format!("description = {}\n", quote(d)),
         None => out += "# description = \"Up to 128 characters, shown on the detail screen.\"\n",
     }
-    out += "icon = \"icon.png\"\n";
-    out += "# banner = \"banner.png\"  # 160x120, shown in the menu instead of the icon\n\n";
+    out += "icon = \"icon.png\"      # 64x64\n";
+    out +=
+        "banner = \"banner.png\"  # 160x120, shown in the menu instead of the icon; optional\n\n";
     out += "\
 # Unoptimised builds are too big and slow for the console.
 [profile.dev]
@@ -296,6 +301,7 @@ mod tests {
         let retro = &table["package"]["metadata"]["retro"];
         assert_eq!(retro["name"].as_str(), Some("Snake \"2\""));
         assert_eq!(retro["icon"].as_str(), Some("icon.png"));
+        assert_eq!(retro["banner"].as_str(), Some("banner.png"));
         let bin = &table["bin"][0];
         assert_eq!(bin["name"].as_str(), Some("snake"));
         assert_eq!(bin["test"].as_bool(), Some(false));

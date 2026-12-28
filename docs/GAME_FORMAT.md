@@ -36,6 +36,8 @@ The launcher uses `embedded-sdmmc`, which only understands **8.3 short file name
 - The directory name is the game's **id**. It must be unique on the card and must
   not change between versions of the same game.
 - Hidden entries and entries that aren't directories are ignored inside `GAMES/`.
+- The menu lists games sorted by `name` (byte order, so upper case sorts before lower case),
+  not by id.
 
 A game directory holds the files below. A directory missing a required one is skipped
 (and logged) by the launcher.
@@ -47,8 +49,9 @@ A game directory holds the files below. A directory missing a required one is sk
 | `ICON.RAW`   | yes      | 64×64 icon, raw RGB565 big-endian pixels              |
 | `BANNER.RAW` | no       | 160×120 cover picture, in the same format as the icon |
 
-Any other files in the directory are ignored and may be used by the game itself
-(save data, levels, assets).
+Any other files in the directory are ignored by the launcher, and `retroctl deploy` leaves
+them alone. They are meant for the game itself (save data, levels, assets), although `retro`
+doesn't give games access to the card yet.
 
 ## `GAME.TOM` — metadata
 
@@ -77,8 +80,12 @@ Rules:
 | `name`        | string  | yes      | Display name in the menu. Max 24 characters, printable ASCII.   |
 | `version`     | string  | yes      | Free-form version string, e.g. `1.2.0`. Max 16 characters.      |
 | `sha256`      | string  | yes      | Lower-case hex SHA-256 of `GAME.BIN` (64 characters).           |
-| `author`      | string  | no       | Max 24 characters.                                              |
+| `author`      | string  | no       | Max 24 characters. Shown in the menu and on the detail screen.  |
 | `description` | string  | no       | Max 128 characters. Shown on the game's detail screen.          |
+
+`version`, `author` and `description` may hold any Unicode, and their limits count characters,
+not bytes. The launcher's fonts only have ASCII, though, so stick to it for text that should
+display properly.
 
 The `sha256` is used to:
 
@@ -111,12 +118,21 @@ Producing it from an ELF with `espflash`:
 
 ```sh
 cargo build --release -p <your-game>
-espflash save-image --chip esp32s3 \
+espflash save-image --chip esp32s3 --flash-size 16mb \
+    --partition-table partitions.csv --target-app-partition ota_0 \
     target/xtensa-esp32s3-none-elf/release/<your-game> GAME.BIN
 ```
 
+Without the flash size and partition table, `espflash` checks the image against its default
+4 MB layout and rejects games that would fit in `ota_0`.
+
 The launcher writes `GAME.BIN` byte-for-byte to the start of `ota_0`, marks
 `ota_0` as the boot partition in `otadata`, and resets.
+
+The size limit is checked twice: when the card is scanned, against the 0xEE0000 bytes above,
+and when the game is launched, against `ota_0` in the partition table actually on the
+console's flash. A console flashed with an older, smaller table shows "Game too big for
+ota_0" until the launcher is reflashed.
 
 ## `ICON.RAW` — the icon
 
@@ -177,12 +193,14 @@ The metadata comes from the game's `Cargo.toml`. The version is the package vers
 name = "Snake"                # default: the package name
 author = "Yotam Barak"        # default: the first of the package's authors
 description = "Eat apples..." # default: the package description
-icon = "icon.png"             # default: a generated placeholder
+icon = "icon.png"             # default: a generated placeholder with the name's first letter
 banner = "banner.png"         # default: no banner
 ```
 
-The image paths are relative to the crate. `retroctl` reads PNGs and scales them if they
-aren't the right size.
+The image paths are relative to the crate. `retroctl` reads PNGs and scales them (nearest
+neighbour) if they aren't the right size. `retroctl new` generates an `icon.png` with the first
+letter of the game's name and a `banner.png` with all of it, both in a colour picked from its
+id, for you to replace. A game with no `icon` gets the same generated icon when packaged.
 
 For games in this workspace there is also `scripts/package.sh <package>`, which needs `jq` and
 `ffmpeg` instead of `retroctl`. It reads the same metadata but has no defaults: `name` is

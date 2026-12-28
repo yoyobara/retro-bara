@@ -10,7 +10,7 @@ use embedded_sdmmc::{SdCard, SdCardError};
 use esp_hal::delay::Delay;
 use esp_hal::dma_tx_buffer;
 use esp_hal::gpio::{Input, InputConfig, Level, Output, OutputConfig, OutputPin, Pull};
-use esp_hal::peripherals::Peripherals;
+use esp_hal::peripherals::{PSRAM, Peripherals};
 use esp_hal::spi::master::Spi;
 use esp_storage::FlashStorage;
 use log::{info, warn};
@@ -30,6 +30,8 @@ pub struct Board {
     pub screen: BoardScreen,
     pub sd_card: BoardSdCard,
     pub flash: FlashStorage<'static>,
+    /// The module's 8 MB of octal PSRAM, not set up yet. `retro` adds it to games' heap.
+    pub psram: PSRAM<'static>,
 }
 
 impl Board {
@@ -74,6 +76,7 @@ impl Board {
         let sd_card = init_sd_card(bus, sd_cs);
         let screen = init_screen(bus, peripherals.GPIO8, peripherals.GPIO9);
         let flash = FlashStorage::new(peripherals.FLASH);
+        let psram = peripherals.PSRAM;
 
         info!("board initialized");
 
@@ -82,6 +85,7 @@ impl Board {
             screen,
             sd_card,
             flash,
+            psram,
         }
     }
 }
