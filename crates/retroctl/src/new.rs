@@ -6,7 +6,10 @@ use std::process::Command;
 
 use anyhow::{Context, Result, bail};
 
-use crate::format::{self, Meta};
+use crate::format::{
+    self, BANNER_HEIGHT, BANNER_WIDTH, ICON_SIZE, MAX_AUTHOR_LEN, MAX_BIN_LEN, MAX_DESCRIPTION_LEN,
+    MAX_ID_LEN, MAX_NAME_LEN, MAX_VERSION_LEN, Meta,
+};
 use crate::game::TARGET;
 use crate::icon;
 
@@ -92,8 +95,42 @@ pub fn create(new: NewGame) -> Result<()> {
     icon::placeholder_banner(&id, &meta.name)
         .save(dir.join("banner.png"))
         .context("writing banner.png")?;
+    write_skill(dir)?;
     git_init(dir);
     Ok(())
+}
+
+/// Where `new` puts the agent skill for writing the game.
+const SKILL_DIR: &str = ".claude/skills/retro-game";
+
+/// Writes the agent skill: `SKILL.md`, and `reference/api.md` for the `retro` API.
+fn write_skill(dir: &Path) -> Result<()> {
+    let skill = dir.join(SKILL_DIR);
+    fs::create_dir_all(skill.join("reference"))
+        .with_context(|| format!("creating {}", skill.display()))?;
+    fs::write(skill.join("SKILL.md"), skill_md())?;
+    fs::write(skill.join("reference/api.md"), include_str!("skill/api.md"))?;
+    Ok(())
+}
+
+/// `skill/SKILL.md` with the console's limits filled in from the format's constants.
+fn skill_md() -> String {
+    let values = [
+        ("{target}", TARGET.to_owned()),
+        ("{max_id_len}", MAX_ID_LEN.to_string()),
+        ("{max_name_len}", MAX_NAME_LEN.to_string()),
+        ("{max_author_len}", MAX_AUTHOR_LEN.to_string()),
+        ("{max_description_len}", MAX_DESCRIPTION_LEN.to_string()),
+        ("{max_version_len}", MAX_VERSION_LEN.to_string()),
+        ("{max_bin_kib}", (MAX_BIN_LEN / 1024).to_string()),
+        ("{icon_size}", ICON_SIZE.to_string()),
+        ("{banner_width}", BANNER_WIDTH.to_string()),
+        ("{banner_height}", BANNER_HEIGHT.to_string()),
+    ];
+    values.iter().fold(
+        include_str!("skill/SKILL.md").to_owned(),
+        |md, (key, value)| md.replace(key, value),
+    )
 }
 
 const RUST_TOOLCHAIN: &str = "\

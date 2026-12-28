@@ -41,6 +41,7 @@ retroctl deploy /run/media/$USER/SDCARD   # package and copy onto the SD card
 | `src/main.rs`         | A starter `Game`                                                             |
 | `icon.png`            | Placeholder icon with the first letter of the game's name, replace it with your own |
 | `banner.png`          | Placeholder cover with the game's name, replace it with your own or remove its `banner` line |
+| `.claude/skills/retro-game/` | An agent skill: how to write, build and package the game, and a reference for the `retro` API |
 
 Pass `--retro-path ../retro-bara/crates/retro` to use a local checkout of `retro`,
 or `--retro-git <url>` to use a fork.
