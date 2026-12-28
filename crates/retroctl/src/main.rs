@@ -2,6 +2,7 @@
 
 mod check;
 mod flash;
+mod font;
 mod format;
 mod game;
 mod icon;

@@ -40,6 +40,7 @@ retroctl deploy /run/media/$USER/SDCARD   # package and copy onto the SD card
 | `.cargo/config.toml`  | Builds for `xtensa-esp32s3-none-elf`; `cargo run` flashes via `retroctl flash` |
 | `src/main.rs`         | A starter `Game`                                                             |
 | `icon.png`            | Placeholder launcher icon, replace it with your own                           |
+| `banner.png`          | Placeholder cover with the game's name, replace it with your own or remove its `banner` line |
 
 Pass `--retro-path ../retro-bara/crates/retro` to use a local checkout of `retro`,
 or `--retro-git <url>` to use a fork.
@@ -83,7 +84,8 @@ banner = "banner.png"                            # optional PNG, scaled to 160x1
 ```
 
 With no `icon`, packaging generates a coloured placeholder tile. A `banner` is shown in
-the launcher's menu instead of the icon. See [`GAME_FORMAT.md`](../../docs/GAME_FORMAT.md) for the card format these rules come from.
+the launcher's menu instead of the icon; without one the menu shows a cartridge with the
+icon on its label. `retroctl new` generates both images in the game's colour. See [`GAME_FORMAT.md`](../../docs/GAME_FORMAT.md) for the card format these rules come from.
 
 ## Developing retroctl
 
