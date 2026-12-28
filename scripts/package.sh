@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
 # Builds a game and lays it out for the SD card, see GAME_FORMAT.md.
 # Usage: scripts/package.sh <game-package>
-# Output: dist/GAMES/<ID>/{GAME.BIN,GAME.TOM,ICON.RAW}, ready to copy to the card's root.
+# Output: dist/GAMES/<ID>/{GAME.BIN,GAME.TOM,ICON.RAW} and BANNER.RAW if there's a banner, ready to copy to the card's root.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
 pkg="${1:?usage: $0 <game-package>}"
-max_bin=$((0x6E0000))
+partitions="$root/partitions.csv"
+# The console's flash (an ESP32-S3-N16R8 module); espflash can't detect it without the chip.
+flash_size=16mb
+# GAME.BIN must fit in ota_0: its size column in the partition table.
+max_bin=$(( $(awk -F, '$1 == "ota_0" { gsub(/ /, "", $5); print $5 }' "$partitions") ))
 
 die() { echo "error: $*" >&2; exit 1; }
 
@@ -22,6 +26,7 @@ name="$(field .metadata.retro.name)"
 author="$(field .metadata.retro.author)"
 description="$(field .metadata.retro.description)"
 icon="$(field .metadata.retro.icon)"
+banner="$(field .metadata.retro.banner)"
 manifest_dir="$(dirname "$(field .manifest_path)")"
 
 id="${pkg^^}"
@@ -38,7 +43,10 @@ rm -rf "$out"
 mkdir -p "$out"
 
 cargo build --release -p "$pkg"
-espflash save-image --chip esp32s3 \
+# Without the partition table and flash size, espflash checks the image against its default
+# 4 MB layout and rejects games that fit in ota_0.
+espflash save-image --chip esp32s3 --flash-size "$flash_size" \
+    --partition-table "$partitions" --target-app-partition ota_0 \
     "$root/target/xtensa-esp32s3-none-elf/release/$pkg" "$out/GAME.BIN"
 bin_len=$(stat -c %s "$out/GAME.BIN")
 (( bin_len <= max_bin )) || die "GAME.BIN is $bin_len bytes, over the $max_bin-byte ota_0 partition"
@@ -63,5 +71,11 @@ else
     head -c 8192 /dev/zero >"$out/ICON.RAW"
 fi
 (( $(stat -c %s "$out/ICON.RAW") == 8192 )) || die "ICON.RAW is not 8192 bytes"
+
+if [[ -n "$banner" ]]; then
+    ffmpeg -loglevel error -y -i "$manifest_dir/$banner" -vf scale=160:120:flags=neighbor \
+        -f rawvideo -pix_fmt rgb565be "$out/BANNER.RAW"
+    (( $(stat -c %s "$out/BANNER.RAW") == 38400 )) || die "BANNER.RAW is not 38400 bytes"
+fi
 
 echo "Packaged $name $version -> ${out#"$root"/}"

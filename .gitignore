@@ -25,5 +25,5 @@ target/
 # Ignore .DS_Store file in mac
 **/.DS_Store
 
-# SD card output of scripts/package.sh
+# Packaged games (`retroctl package`, scripts/package.sh)
 dist/

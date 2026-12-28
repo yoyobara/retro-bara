@@ -14,14 +14,14 @@ use crate::ui::{Cover, ICON_SIZE};
 
 pub const ICON_LEN: usize = (ICON_SIZE * ICON_SIZE * 2) as usize;
 /// Size of the `ota_0` partition in `partitions.csv`.
-pub const MAX_BIN_LEN: u32 = 0x6E_0000;
+pub const MAX_BIN_LEN: u32 = 0xEE_0000;
 
 const GAMES_DIR: &str = "GAMES";
 const META_FILE: &str = "GAME.TOM";
 const BIN_FILE: &str = "GAME.BIN";
 const ICON_FILE: &str = "ICON.RAW";
-/// Provisional and optional, not in `GAME_FORMAT.md` yet: a 160×120 picture for the carousel, in
-/// the same pixel format as the icon (so exactly 38 400 bytes).
+/// Optional: a 160×120 picture for the carousel, in the same pixel format as the icon (so exactly
+/// 38 400 bytes).
 const BANNER_FILE: &str = "BANNER.RAW";
 
 /// How much of an image is read between two calls of its `on_chunk` callback.

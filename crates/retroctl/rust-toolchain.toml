@@ -1,0 +1,4 @@
+# Overrides the repo root's `esp` toolchain. On stable, cargo ignores the root's
+# `[unstable] build-std`, which would otherwise rebuild `core` for the host and fail.
+[toolchain]
+channel = "stable"
