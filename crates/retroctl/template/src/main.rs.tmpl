@@ -1,0 +1,36 @@
+#![no_std]
+#![no_main]
+
+use retro::embedded_graphics::{
+    mono_font::{MonoTextStyle, ascii::FONT_10X20},
+    text::{Alignment, Text},
+};
+use retro::prelude::*;
+
+struct {struct_name} {
+    drawn: bool,
+}
+
+impl Game for {struct_name} {
+    fn init(_ctx: &mut Context) -> Self {
+        Self { drawn: false }
+    }
+
+    fn update(&mut self, _ctx: &mut Context) {}
+
+    fn draw(&mut self, gfx: &mut Gfx) {
+        // The screen keeps what was drawn last, so only redraw what changed.
+        if self.drawn {
+            return;
+        }
+        gfx.clear(Rgb565::BLACK).ok();
+        let style = MonoTextStyle::new(&FONT_10X20, Rgb565::WHITE);
+        let center = gfx.bounding_box().center();
+        Text::with_alignment({name_str}, center, style, Alignment::Center)
+            .draw(gfx)
+            .ok();
+        self.drawn = true;
+    }
+}
+
+retro::retro_game!({struct_name});

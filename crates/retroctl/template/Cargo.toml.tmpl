@@ -1,0 +1,35 @@
+[package]
+name = "{package}"
+version = {version}
+edition = "2024"
+
+# Its own workspace, so it builds even when created inside another one.
+[workspace]
+
+# There is no `test` crate for the console's target, so the binary has no test harness.
+[[bin]]
+name = "{package}"
+path = "src/main.rs"
+test = false
+bench = false
+
+[dependencies]
+retro = {retro_dep}
+
+# Shown in the launcher. The version comes from [package].
+[package.metadata.retro]
+name = {name}
+{author_line}
+{description_line}
+icon = "icon.png"      # 64x64
+banner = "banner.png"  # 160x120, shown in the menu instead of the icon; optional
+
+# Unoptimised builds are too big and slow for the console.
+[profile.dev]
+opt-level = "s"
+
+[profile.release]
+codegen-units = 1
+debug = 2
+lto = "fat"
+opt-level = "s"

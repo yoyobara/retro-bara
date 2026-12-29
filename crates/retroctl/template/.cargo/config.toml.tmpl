@@ -1,0 +1,17 @@
+[build]
+target = "{target}"
+
+[target.{target}]
+# `cargo run` flashes the game to the console's game slot and opens the serial monitor.
+runner = "retroctl flash"
+rustflags = [
+  "-C", "link-arg=-nostartfiles",
+  "-C", "link-arg=-Tlinkall.x",
+  "-Z", "stack-protector=all",
+]
+
+[unstable]
+build-std = ["alloc", "core"]
+
+[env]
+ESP_LOG = "info"

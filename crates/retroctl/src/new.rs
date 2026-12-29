@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anyhow::{Context, Result, bail};
+use include_dir::{Dir, DirEntry, include_dir};
 
 use crate::format::{
     self, BANNER_HEIGHT, BANNER_WIDTH, ICON_SIZE, MAX_AUTHOR_LEN, MAX_BIN_LEN, MAX_DESCRIPTION_LEN,
@@ -78,16 +79,8 @@ pub fn create(new: NewGame) -> Result<()> {
         }
     };
 
-    fs::create_dir_all(dir.join("src")).with_context(|| format!("creating {}", dir.display()))?;
-    fs::create_dir_all(dir.join(".cargo"))?;
-    fs::write(
-        dir.join("Cargo.toml"),
-        cargo_toml(package, &meta, &retro_dep),
-    )?;
-    fs::write(dir.join("rust-toolchain.toml"), RUST_TOOLCHAIN)?;
-    fs::write(dir.join(".cargo/config.toml"), cargo_config())?;
-    fs::write(dir.join(".gitignore"), "/target\n/dist\n")?;
-    fs::write(dir.join("src/main.rs"), main_rs(package, &meta.name))?;
+    fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
+    write_template(dir, &template_vars(package, &meta, &retro_dep))?;
     let id = package.to_ascii_uppercase();
     icon::placeholder(&id, &meta.name)
         .save(dir.join("icon.png"))
@@ -95,151 +88,134 @@ pub fn create(new: NewGame) -> Result<()> {
     icon::placeholder_banner(&id, &meta.name)
         .save(dir.join("banner.png"))
         .context("writing banner.png")?;
-    write_skill(dir)?;
     git_init(dir);
     Ok(())
 }
 
-/// Where `new` puts the agent skill for writing the game.
-const SKILL_DIR: &str = ".claude/skills/retro-game";
+/// The files of a new game, embedded from `template/`. A file whose name ends in `.tmpl` has
+/// its `{key}` placeholders filled in and loses the suffix; the others are copied as they are.
+/// `gitignore` is written as `.gitignore`, so the template doesn't apply to this repository.
+static TEMPLATE: Dir = include_dir!("$CARGO_MANIFEST_DIR/template");
 
-/// Writes the agent skill: `SKILL.md`, and `reference/api.md` for the `retro` API.
-fn write_skill(dir: &Path) -> Result<()> {
-    let skill = dir.join(SKILL_DIR);
-    fs::create_dir_all(skill.join("reference"))
-        .with_context(|| format!("creating {}", skill.display()))?;
-    fs::write(skill.join("SKILL.md"), skill_md())?;
-    fs::write(skill.join("reference/api.md"), include_str!("skill/api.md"))?;
+/// The values for the template's placeholders.
+fn template_vars(package: &str, meta: &Meta, retro_dep: &str) -> Vec<(&'static str, String)> {
+    vec![
+        ("package", package.to_owned()),
+        ("struct_name", struct_name(package)),
+        ("name", quote(&meta.name)),
+        ("name_str", format!("{:?}", meta.name)),
+        ("version", quote(&meta.version)),
+        ("retro_dep", retro_dep.to_owned()),
+        (
+            "author_line",
+            meta.author
+                .as_ref()
+                .map_or_else(String::new, |a| format!("author = {}", quote(a))),
+        ),
+        (
+            "description_line",
+            match &meta.description {
+                Some(d) => format!("description = {}", quote(d)),
+                None => {
+                    "# description = \"Up to 128 characters, shown on the detail screen.\"".into()
+                }
+            },
+        ),
+        // The console's limits, for the skill.
+        ("target", TARGET.to_owned()),
+        ("max_id_len", MAX_ID_LEN.to_string()),
+        ("max_name_len", MAX_NAME_LEN.to_string()),
+        ("max_author_len", MAX_AUTHOR_LEN.to_string()),
+        ("max_description_len", MAX_DESCRIPTION_LEN.to_string()),
+        ("max_version_len", MAX_VERSION_LEN.to_string()),
+        ("max_bin_kib", (MAX_BIN_LEN / 1024).to_string()),
+        ("icon_size", ICON_SIZE.to_string()),
+        ("banner_width", BANNER_WIDTH.to_string()),
+        ("banner_height", BANNER_HEIGHT.to_string()),
+    ]
+}
+
+/// The template's files as `(path in the new game, contents)`.
+fn render_template(vars: &[(&str, String)]) -> Vec<(PathBuf, Vec<u8>)> {
+    let mut files = Vec::new();
+    let mut dirs = vec![&TEMPLATE];
+    while let Some(d) = dirs.pop() {
+        for entry in d.entries() {
+            match entry {
+                DirEntry::Dir(sub) => dirs.push(sub),
+                DirEntry::File(file) => {
+                    let mut path = file.path().to_path_buf();
+                    if path == Path::new("gitignore") {
+                        path = ".gitignore".into();
+                    }
+                    let contents = match path.to_str().and_then(|p| p.strip_suffix(".tmpl")) {
+                        Some(stripped) => {
+                            let text = file
+                                .contents_utf8()
+                                .expect("`.tmpl` files in the template are UTF-8");
+                            let out = substitute(text, vars).into_bytes();
+                            path = stripped.into();
+                            out
+                        }
+                        None => file.contents().to_vec(),
+                    };
+                    files.push((path, contents));
+                }
+            }
+        }
+    }
+    files
+}
+
+fn write_template(dir: &Path, vars: &[(&str, String)]) -> Result<()> {
+    for (path, contents) in render_template(vars) {
+        let path = dir.join(path);
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).with_context(|| format!("creating {}", parent.display()))?;
+        }
+        fs::write(&path, contents).with_context(|| format!("writing {}", path.display()))?;
+    }
     Ok(())
 }
 
-/// `skill/SKILL.md` with the console's limits filled in from the format's constants.
-fn skill_md() -> String {
-    let values = [
-        ("{target}", TARGET.to_owned()),
-        ("{max_id_len}", MAX_ID_LEN.to_string()),
-        ("{max_name_len}", MAX_NAME_LEN.to_string()),
-        ("{max_author_len}", MAX_AUTHOR_LEN.to_string()),
-        ("{max_description_len}", MAX_DESCRIPTION_LEN.to_string()),
-        ("{max_version_len}", MAX_VERSION_LEN.to_string()),
-        ("{max_bin_kib}", (MAX_BIN_LEN / 1024).to_string()),
-        ("{icon_size}", ICON_SIZE.to_string()),
-        ("{banner_width}", BANNER_WIDTH.to_string()),
-        ("{banner_height}", BANNER_HEIGHT.to_string()),
-    ];
-    values.iter().fold(
-        include_str!("skill/SKILL.md").to_owned(),
-        |md, (key, value)| md.replace(key, value),
-    )
-}
-
-const RUST_TOOLCHAIN: &str = "\
-# The Xtensa toolchain, installed with `espup install`.
-[toolchain]
-channel = \"esp\"
-";
-
-fn cargo_config() -> String {
-    format!(
-        r#"[build]
-target = "{TARGET}"
-
-[target.{TARGET}]
-# `cargo run` flashes the game to the console's game slot and opens the serial monitor.
-runner = "retroctl flash"
-rustflags = [
-  "-C", "link-arg=-nostartfiles",
-  "-C", "link-arg=-Tlinkall.x",
-  "-Z", "stack-protector=all",
-]
-
-[unstable]
-build-std = ["alloc", "core"]
-
-[env]
-ESP_LOG = "info"
-"#
-    )
-}
-
-fn cargo_toml(package: &str, meta: &Meta, retro_dep: &str) -> String {
-    let mut out = format!(
-        "[package]\nname = \"{package}\"\nversion = {}\nedition = \"2024\"\n\n\
-         # Its own workspace, so it builds even when created inside another one.\n\
-         [workspace]\n\n\
-         # There is no `test` crate for the console's target, so the binary has no test harness.\n\
-         [[bin]]\nname = \"{package}\"\npath = \"src/main.rs\"\ntest = false\nbench = false\n\n\
-         [dependencies]\nretro = {retro_dep}\n\n\
-         # Shown in the launcher. The version comes from [package].\n\
-         [package.metadata.retro]\nname = {}\n",
-        quote(&meta.version),
-        quote(&meta.name)
-    );
-    if let Some(author) = &meta.author {
-        out += &format!("author = {}\n", quote(author));
+/// Replaces each `{key}` of `vars` in one pass, so a value is never itself substituted. Other
+/// braces, like Rust's, are left alone. A line that is only a placeholder whose value is empty
+/// is dropped.
+fn substitute(text: &str, vars: &[(&str, String)]) -> String {
+    let lookup = |key: &str| {
+        vars.iter()
+            .find(|(k, _)| *k == key)
+            .map(|(_, v)| v.as_str())
+    };
+    let mut out = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        let bare = line.trim_end_matches('\n');
+        if let Some(key) = bare.strip_prefix('{').and_then(|l| l.strip_suffix('}'))
+            && lookup(key) == Some("")
+        {
+            continue;
+        }
+        let mut rest = line;
+        while let Some(open) = rest.find('{') {
+            out += &rest[..open];
+            rest = &rest[open..];
+            let value = rest[1..]
+                .find('}')
+                .and_then(|close| Some((close, lookup(&rest[1..1 + close])?)));
+            match value {
+                Some((close, value)) => {
+                    out += value;
+                    rest = &rest[close + 2..];
+                }
+                None => {
+                    out += "{";
+                    rest = &rest[1..];
+                }
+            }
+        }
+        out += rest;
     }
-    match &meta.description {
-        Some(d) => out += &format!("description = {}\n", quote(d)),
-        None => out += "# description = \"Up to 128 characters, shown on the detail screen.\"\n",
-    }
-    out += "icon = \"icon.png\"      # 64x64\n";
-    out +=
-        "banner = \"banner.png\"  # 160x120, shown in the menu instead of the icon; optional\n\n";
-    out += "\
-# Unoptimised builds are too big and slow for the console.
-[profile.dev]
-opt-level = \"s\"
-
-[profile.release]
-codegen-units = 1
-debug = 2
-lto = \"fat\"
-opt-level = \"s\"
-";
     out
-}
-
-fn main_rs(package: &str, name: &str) -> String {
-    let ty = struct_name(package);
-    format!(
-        r#"#![no_std]
-#![no_main]
-
-use retro::embedded_graphics::{{
-    mono_font::{{MonoTextStyle, ascii::FONT_10X20}},
-    text::{{Alignment, Text}},
-}};
-use retro::prelude::*;
-
-struct {ty} {{
-    drawn: bool,
-}}
-
-impl Game for {ty} {{
-    fn init(_ctx: &mut Context) -> Self {{
-        Self {{ drawn: false }}
-    }}
-
-    fn update(&mut self, _ctx: &mut Context) {{}}
-
-    fn draw(&mut self, gfx: &mut Gfx) {{
-        // The screen keeps what was drawn last, so only redraw what changed.
-        if self.drawn {{
-            return;
-        }}
-        gfx.clear(Rgb565::BLACK).ok();
-        let style = MonoTextStyle::new(&FONT_10X20, Rgb565::WHITE);
-        let center = gfx.bounding_box().center();
-        Text::with_alignment({name:?}, center, style, Alignment::Center)
-            .draw(gfx)
-            .ok();
-        self.drawn = true;
-    }}
-}}
-
-retro::retro_game!({ty});
-"#
-    )
 }
 
 fn quote(s: &str) -> String {
@@ -304,7 +280,30 @@ fn struct_name(package: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use super::*;
+
+    fn meta(author: Option<&str>, description: Option<&str>) -> Meta {
+        Meta {
+            name: "Snake \"2\"".into(),
+            version: "0.1.0".into(),
+            author: author.map(Into::into),
+            description: description.map(Into::into),
+        }
+    }
+
+    /// The new game's text files, by path.
+    fn render(package: &str, meta: &Meta) -> BTreeMap<String, String> {
+        let dep = format!("{{ git = {} }}", quote(RETRO_GIT));
+        render_template(&template_vars(package, meta, &dep))
+            .into_iter()
+            .map(|(path, bytes)| {
+                let path = path.to_str().unwrap().replace('\\', "/");
+                (path, String::from_utf8(bytes).unwrap())
+            })
+            .collect()
+    }
 
     #[test]
     fn names() {
@@ -320,23 +319,68 @@ mod tests {
         assert_eq!(struct_name("self"), "SelfGame");
         assert_eq!(struct_name("my-game"), "MyGame");
         assert_eq!(struct_name("game"), "GameGame");
-        let main = main_rs("game", "Game");
+        let main = &render("game", &meta(None, None))["src/main.rs"];
         assert!(main.contains("impl Game for GameGame"));
         assert!(main.contains("retro::retro_game!(GameGame);"));
+        assert!(main.contains(r#"Text::with_alignment("Snake \"2\"", center"#));
+    }
+
+    #[test]
+    fn template_files() {
+        let files = render("snake", &meta(None, None));
+        let paths: Vec<_> = files.keys().map(String::as_str).collect();
+        assert_eq!(
+            paths,
+            [
+                ".cargo/config.toml",
+                ".claude/skills/retro-game/SKILL.md",
+                ".claude/skills/retro-game/reference/api.md",
+                ".gitignore",
+                "Cargo.toml",
+                "rust-toolchain.toml",
+                "src/main.rs",
+            ]
+        );
+    }
+
+    /// Every `{key}` left in a rendered `.tmpl` file is one the template meant literally.
+    #[test]
+    fn placeholders_are_filled() {
+        let files = render("snake", &meta(Some("A"), Some("D")));
+        let keys: Vec<_> = template_vars("x", &meta(None, None), "")
+            .into_iter()
+            .map(|(k, _)| format!("{{{k}}}"))
+            .collect();
+        for (path, text) in &files {
+            for key in &keys {
+                assert!(!text.contains(key.as_str()), "{path} still has {key}");
+            }
+        }
+        let skill = &files[".claude/skills/retro-game/SKILL.md"];
+        assert!(skill.contains(TARGET));
+    }
+
+    #[test]
+    fn substitute_is_one_pass() {
+        let vars = [
+            ("a", "{b}".to_owned()),
+            ("b", "B".to_owned()),
+            ("e", String::new()),
+        ];
+        assert_eq!(
+            substitute("{a} {b} {c} { a }\n{e}\nx{e}\n", &vars),
+            "{b} B {c} { a }\nx\n"
+        );
     }
 
     #[test]
     fn generated_files_parse() {
-        let meta = Meta {
-            name: "Snake \"2\"".into(),
-            version: "0.1.0".into(),
-            author: Some("A".into()),
-            description: None,
-        };
-        let dep = format!("{{ git = {} }}", quote(RETRO_GIT));
-        let table: toml::Table = cargo_toml("snake", &meta, &dep).parse().unwrap();
+        let files = render("snake", &meta(Some("A"), None));
+        let table: toml::Table = files["Cargo.toml"].parse().unwrap();
         let retro = &table["package"]["metadata"]["retro"];
         assert_eq!(retro["name"].as_str(), Some("Snake \"2\""));
+        assert_eq!(retro["author"].as_str(), Some("A"));
+        assert!(retro.get("description").is_none());
         assert_eq!(retro["icon"].as_str(), Some("icon.png"));
         assert_eq!(retro["banner"].as_str(), Some("banner.png"));
         let bin = &table["bin"][0];
@@ -348,8 +392,14 @@ mod tests {
             Some(RETRO_GIT)
         );
 
-        let config: toml::Table = cargo_config().parse().unwrap();
+        let files = render("snake", &meta(None, Some("D")));
+        let table: toml::Table = files["Cargo.toml"].parse().unwrap();
+        let retro = &table["package"]["metadata"]["retro"];
+        assert!(retro.get("author").is_none());
+        assert_eq!(retro["description"].as_str(), Some("D"));
+
+        let config: toml::Table = files[".cargo/config.toml"].parse().unwrap();
         assert_eq!(config["build"]["target"].as_str(), Some(TARGET));
-        let _: toml::Table = RUST_TOOLCHAIN.parse().unwrap();
+        let _: toml::Table = files["rust-toolchain.toml"].parse().unwrap();
     }
 }
