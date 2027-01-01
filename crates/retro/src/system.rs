@@ -27,7 +27,7 @@ impl ExitCombo {
 
     /// Call once per frame. Returns `true` once the combo has been held long enough.
     pub fn update(&mut self, input: &ButtonEvents) -> bool {
-        if COMBO.iter().all(|&b| input.held.is_pressed(b)) {
+        if COMBO.iter().all(|&b| input.held.contains(b)) {
             self.held_frames += 1;
         } else {
             self.held_frames = 0;

@@ -24,17 +24,17 @@ impl Context {
 
     /// `true` while `button` is down.
     pub fn held(&self, button: Button) -> bool {
-        self.input.held.is_pressed(button)
+        self.input.held.contains(button)
     }
 
     /// `true` on the frame `button` went down.
     pub fn pressed(&self, button: Button) -> bool {
-        self.input.pressed.is_pressed(button)
+        self.input.pressed.contains(button)
     }
 
     /// `true` on the frame `button` went up.
     pub fn released(&self, button: Button) -> bool {
-        self.input.released.is_pressed(button)
+        self.input.released.contains(button)
     }
 
     /// `true` if any button went down this frame.

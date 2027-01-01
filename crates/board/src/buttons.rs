@@ -39,7 +39,7 @@ pub struct ButtonState(u8);
 impl ButtonState {
     pub const NONE: Self = Self(0);
 
-    pub const fn is_pressed(self, button: Button) -> bool {
+    pub const fn contains(self, button: Button) -> bool {
         self.0 & button.mask() != 0
     }
 
@@ -48,7 +48,7 @@ impl ButtonState {
     }
 
     pub fn contains_any(self, buttons: &[Button]) -> bool {
-        buttons.iter().any(|&b| self.is_pressed(b))
+        buttons.iter().any(|&b| self.contains(b))
     }
 
     pub const fn with(self, button: Button) -> Self {
@@ -140,7 +140,8 @@ impl Buttons {
 
     /// Samples the buttons and reports edges relative to the previous call.
     ///
-    /// Poll every ~10 ms; that interval is also enough to debounce.
+    /// Call at most every ~10 ms: calls closer together than the switches bounce can report one
+    /// press twice.
     pub fn update(&mut self) -> ButtonEvents {
         let held = self.read();
         let events = ButtonEvents {

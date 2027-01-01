@@ -262,9 +262,9 @@ impl Carousel {
     /// Moves the selection with left and right. Returns whether it changed.
     fn select(&mut self, pressed: ButtonState) -> bool {
         let previous = self.selected;
-        if pressed.is_pressed(Button::Left) {
+        if pressed.contains(Button::Left) {
             self.selected = self.selected.saturating_sub(1);
-        } else if pressed.is_pressed(Button::Right) {
+        } else if pressed.contains(Button::Right) {
             self.selected = (self.selected + 1).min(self.games.len() - 1);
         }
         self.selected != previous
