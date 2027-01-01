@@ -2,17 +2,19 @@
 
 mod bus;
 mod buttons;
+mod console;
 mod screen;
 
 use core::cell::RefCell;
 
 use embedded_sdmmc::{SdCard, SdCardError};
+use esp_hal::Blocking;
 use esp_hal::delay::Delay;
 use esp_hal::dma_tx_buffer;
+use esp_hal::flash::{self, Flash};
 use esp_hal::gpio::{Input, InputConfig, Level, Output, OutputConfig, OutputPin, Pull};
 use esp_hal::peripherals::{PSRAM, Peripherals};
 use esp_hal::spi::master::Spi;
-use esp_storage::FlashStorage;
 use log::{info, warn};
 use static_cell::StaticCell;
 
@@ -29,14 +31,24 @@ pub struct Board {
     pub buttons: Buttons,
     pub screen: BoardScreen,
     pub sd_card: BoardSdCard,
-    pub flash: FlashStorage<'static>,
+    pub flash: Flash<'static, Blocking>,
     /// The module's 8 MB of octal PSRAM, not set up yet. `retro` adds it to games' heap.
     pub psram: PSRAM<'static>,
 }
 
 impl Board {
+    /// Also installs the logger: nothing logged before this is printed.
+    ///
     /// Panics if called more than once.
     pub fn new(peripherals: Peripherals) -> Self {
+        console::init(
+            peripherals.USB_DEVICE,
+            peripherals.GPIO20, // USB D+
+            peripherals.GPIO19, // USB D-
+            peripherals.UART0,
+            peripherals.GPIO43, // UART TX
+        );
+
         let buttons = Buttons::new(
             peripherals.GPIO16, // left
             peripherals.GPIO15, // up
@@ -75,7 +87,8 @@ impl Board {
 
         let sd_card = init_sd_card(bus, sd_cs);
         let screen = init_screen(bus, peripherals.GPIO8, peripherals.GPIO9);
-        let flash = FlashStorage::new(peripherals.FLASH);
+        let flash =
+            Flash::new(peripherals.FLASH, flash::Config::default()).expect("unknown flash chip");
         let psram = peripherals.PSRAM;
 
         info!("board initialized");

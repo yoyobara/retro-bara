@@ -12,11 +12,12 @@ bench = false
 esp-hal = { workspace = true, features = ["unstable"] }
 embedded-hal.workspace = true
 embedded-hal-bus.workspace = true
+embedded-io.workspace = true
+esp-log.workspace = true
 
 mipidsi.workspace = true
 embedded-graphics-core.workspace = true
 embedded-sdmmc.workspace = true
-esp-storage.workspace = true
 
 static_cell.workspace = true
 log.workspace = true
