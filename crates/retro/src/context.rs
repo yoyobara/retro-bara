@@ -3,7 +3,6 @@ use esp_hal::rng::Rng;
 use rand::RngCore;
 
 /// Per-frame state handed to [`crate::Game`]: input, frame counter and randomness.
-#[derive(Default)]
 pub struct Context {
     frame: u64,
     input: ButtonEvents,
@@ -11,15 +10,19 @@ pub struct Context {
 }
 
 impl Context {
-    pub fn new() -> Self {
-        Self::default()
+    pub(crate) fn new() -> Self {
+        Self {
+            frame: 0,
+            input: ButtonEvents::default(),
+            rng: Rng::default(),
+        }
     }
 
     pub fn current_frame(&self) -> u64 {
         self.frame
     }
 
-    pub fn increment_frame(&mut self) {
+    pub(crate) fn increment_frame(&mut self) {
         self.frame += 1
     }
 
@@ -50,9 +53,7 @@ impl Context {
         &mut self.rng
     }
 
-    /// Used by [`crate::retro_game!`]; not part of the public API.
-    #[doc(hidden)]
-    pub fn set_input(&mut self, input: ButtonEvents) {
+    pub(crate) fn set_input(&mut self, input: ButtonEvents) {
         self.input = input;
     }
 }
