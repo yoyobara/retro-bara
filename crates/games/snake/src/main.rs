@@ -111,7 +111,7 @@ impl Snake {
         self.body[(self.tail + self.len - 1) % CELLS]
     }
 
-    fn reset(&mut self, ctx: &Context) {
+    fn reset(&mut self, ctx: &mut Context) {
         self.occupied = [false; CELLS];
         self.tail = 0;
         self.len = START_LEN;
@@ -130,12 +130,12 @@ impl Snake {
     }
 
     /// Puts the apple on a random free cell. Returns `false` if the board is full.
-    fn place_food(&mut self, ctx: &Context) -> bool {
+    fn place_food(&mut self, ctx: &mut Context) -> bool {
         let free = CELLS - self.len;
         if free == 0 {
             return false;
         }
-        let mut nth = ctx.random_range(free as u32) as usize;
+        let mut nth = ctx.rng().random_range(0..free);
         for (i, &taken) in self.occupied.iter().enumerate() {
             if taken {
                 continue;
@@ -179,7 +179,7 @@ impl Snake {
             .max(MIN_INTERVAL)
     }
 
-    fn step(&mut self, ctx: &Context) {
+    fn step(&mut self, ctx: &mut Context) {
         if self.turn_count > 0 {
             self.dir = self.turns[0];
             self.turns[0] = self.turns[1];

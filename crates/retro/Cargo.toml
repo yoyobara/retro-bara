@@ -17,3 +17,4 @@ embedded-storage.workspace = true
 embedded-sdmmc.workspace = true
 embedded-graphics.workspace = true
 log.workspace = true
+rand.workspace = true

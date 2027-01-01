@@ -13,6 +13,8 @@ pub use board::Button;
 pub use embedded_graphics;
 /// Logging to the serial monitor. The level is set by `ESP_LOG` when the game is built.
 pub use log;
+/// Random number utilities; [`Context::rng`] is the source to use with them.
+pub use rand;
 
 pub mod prelude {
     pub use crate::{Button, Context, Game, Gfx, text::StrBuf};
@@ -20,6 +22,8 @@ pub mod prelude {
     pub use embedded_graphics::pixelcolor::Rgb565;
     pub use embedded_graphics::prelude::*;
     pub use log::{debug, error, info, trace, warn};
+    pub use rand::Rng as _;
+    pub use rand::seq::{IndexedRandom as _, SliceRandom as _};
 }
 
 /// Used by [`retro_game!`]; not part of the public API.
