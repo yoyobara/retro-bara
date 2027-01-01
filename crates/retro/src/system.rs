@@ -55,7 +55,7 @@ fn erase_otadata(flash: &mut FlashStorage<'_>) -> Result<(), partitions::Error> 
         return Ok(());
     };
     let len = otadata.len();
-    otadata.as_flash_region(flash).erase(0, len)
+    otadata.as_auto_flash_region(flash).erase(0, len)
 }
 
 /// Keeps the game loop at a fixed frame rate.

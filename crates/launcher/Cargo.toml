@@ -9,9 +9,7 @@ board.workspace = true
 esp-hal.workspace = true
 esp-bootloader-esp-idf.workspace = true
 esp-backtrace.workspace = true
-esp-println.workspace = true
 esp-alloc.workspace = true
-esp-storage.workspace = true
 embedded-storage.workspace = true
 
 embedded-sdmmc.workspace = true

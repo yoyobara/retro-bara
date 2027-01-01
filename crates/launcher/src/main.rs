@@ -13,6 +13,7 @@ use alloc::vec::Vec;
 use board::{BoardScreen, Button, ButtonState, Buttons};
 use esp_backtrace as _;
 use esp_bootloader_esp_idf::esp_app_desc;
+use esp_bootloader_esp_idf::partitions::FlashStorage;
 use esp_hal::clock::CpuClock;
 use esp_hal::time::{Duration, Instant};
 use log::{error, info};
@@ -40,7 +41,7 @@ struct Launcher {
     /// Buttons pressed while the launcher was busy, not handled yet.
     missed: ButtonState,
     ui: Ui<BoardScreen>,
-    flash: esp_storage::FlashStorage<'static>,
+    flash: FlashStorage<'static>,
     fs: Fs,
     carousel: Carousel,
     icon_buf: [u8; ICON_LEN],
@@ -58,7 +59,6 @@ struct Carousel {
 
 #[esp_hal::main]
 fn main() -> ! {
-    esp_println::logger::init_logger_from_env();
     let peripherals = esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
     esp_alloc::heap_allocator!(size: 72 * 1024);
 

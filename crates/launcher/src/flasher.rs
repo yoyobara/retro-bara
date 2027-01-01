@@ -104,7 +104,7 @@ pub fn install(
         return Err(LaunchError::SdHashMismatch);
     }
 
-    let mut region = ota_0.as_flash_region(flash);
+    let mut region = ota_0.as_flash_region(flash)?;
     if hash_region(&mut region, len, &mut buf, |pct| {
         progress(Stage::Comparing, pct)
     })? == expected
@@ -126,7 +126,7 @@ pub fn install(
     // There is only one OTA app partition, but `Ota` can't select it with a count of 1: coming
     // from factory it would write sequence number 0. With a count of 2 it writes a proper odd
     // sequence number, and the bootloader (which knows there's one slot) maps any number to ota_0.
-    let mut ota = Ota::new(otadata.as_flash_region(flash), 2)?;
+    let mut ota = Ota::new(otadata.as_auto_flash_region(flash), 2)?;
     ota.set_current_app_partition(AppPartitionSubType::Ota0)?;
     Ok(())
 }

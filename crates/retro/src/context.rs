@@ -1,6 +1,6 @@
 use board::{Button, ButtonEvents};
 use esp_hal::rng::Rng;
-use rand::RngCore;
+use rand::Rng as RandRng;
 
 /// Per-frame state handed to [`crate::Game`]: input, frame counter and randomness.
 pub struct Context {
@@ -46,10 +46,10 @@ impl Context {
         self.input.pressed.any()
     }
 
-    /// The hardware RNG, as a [`rand::RngCore`]. With the [`crate::prelude`] in scope it has
-    /// the [`rand::Rng`] methods (`random_range`, `random_bool`, `random::<T>()`, ...), and
+    /// The hardware RNG, as a [`rand::Rng`]. With the [`crate::prelude`] in scope it has
+    /// the [`rand::RngExt`] methods (`random_range`, `random_bool`, `random::<T>()`, ...), and
     /// slices get [`rand::seq::SliceRandom::shuffle`] and [`rand::seq::IndexedRandom::choose`].
-    pub fn rng(&mut self) -> &mut impl RngCore {
+    pub fn rng(&mut self) -> &mut impl RandRng {
         &mut self.rng
     }
 

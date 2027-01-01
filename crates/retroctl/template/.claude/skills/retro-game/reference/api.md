@@ -63,8 +63,8 @@ result in `draw`.
 
 ## Randomness
 
-`ctx.rng()` is the hardware RNG as a [`rand`](https://docs.rs/rand/0.9) `RngCore`, and
-`retro::prelude::*` brings in the `rand` traits, so the usual `rand` 0.9 API works on it:
+`ctx.rng()` is the hardware RNG as a [`rand`](https://docs.rs/rand/0.10) `Rng`, and
+`retro::prelude::*` brings in the `rand` traits, so the usual `rand` 0.10 API works on it:
 
 ```rust
 let roll: u8 = ctx.rng().random_range(1..=6);

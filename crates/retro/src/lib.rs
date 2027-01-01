@@ -22,7 +22,7 @@ pub mod prelude {
     pub use embedded_graphics::pixelcolor::Rgb565;
     pub use embedded_graphics::prelude::*;
     pub use log::{debug, error, info, trace, warn};
-    pub use rand::Rng as _;
+    pub use rand::RngExt as _;
     pub use rand::seq::{IndexedRandom as _, SliceRandom as _};
 }
 
@@ -33,7 +33,6 @@ pub mod __private {
     pub use esp_alloc;
     pub use esp_bootloader_esp_idf;
     pub use esp_hal;
-    pub use esp_println;
 
     pub use crate::system::{ExitCombo, FramePacer, add_psram_to_heap, exit_to_launcher};
 
@@ -86,7 +85,6 @@ macro_rules! retro_game {
                 use $crate::__private::esp_hal::clock::CpuClock;
                 use $crate::{Game, Gfx};
 
-                $crate::__private::esp_println::logger::init_logger_from_env();
                 let peripherals =
                     esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
                 $crate::__private::esp_alloc::heap_allocator!(
