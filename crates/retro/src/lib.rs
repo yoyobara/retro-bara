@@ -36,6 +36,23 @@ pub mod __private {
     pub use esp_println;
 
     pub use crate::system::{ExitCombo, FramePacer, add_psram_to_heap, exit_to_launcher};
+
+    use crate::Context;
+    use board::ButtonEvents;
+
+    pub fn new_context() -> Context {
+        Context::new()
+    }
+
+    /// Call before `Game::update`: hands the game this frame's input.
+    pub fn begin_frame(context: &mut Context, input: ButtonEvents) {
+        context.set_input(input);
+    }
+
+    /// Call after `Game::draw`: advances [`Context::current_frame`].
+    pub fn end_frame(context: &mut Context) {
+        context.increment_frame();
+    }
 }
 
 /// A game, run by [`retro_game!`]: `init` once, then `update` and `draw` every frame.
@@ -67,7 +84,7 @@ macro_rules! retro_game {
             #[esp_hal::main]
             fn main() -> ! {
                 use $crate::__private::esp_hal::clock::CpuClock;
-                use $crate::{Context, Game, Gfx};
+                use $crate::{Game, Gfx};
 
                 $crate::__private::esp_println::logger::init_logger_from_env();
                 let peripherals =
@@ -86,7 +103,7 @@ macro_rules! retro_game {
                 } = $crate::__private::board::Board::new(peripherals);
                 $crate::__private::add_psram_to_heap(psram);
 
-                let mut context = Context::new();
+                let mut context = $crate::__private::new_context();
                 let mut game = <super::__RetroGame as Game>::init(&mut context);
                 let mut gfx = Gfx::new(screen);
 
@@ -100,11 +117,11 @@ macro_rules! retro_game {
                     if exit_combo.update(&input) {
                         $crate::__private::exit_to_launcher(&mut flash);
                     }
-                    context.set_input(input);
+                    $crate::__private::begin_frame(&mut context, input);
                     game.update(&mut context);
                     game.draw(&mut gfx);
 
-                    context.increment_frame();
+                    $crate::__private::end_frame(&mut context);
                     pacer.wait();
                 }
             }
