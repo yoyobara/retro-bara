@@ -124,15 +124,15 @@ impl Simon {
         self.len == MAX_LEN && !self.failed
     }
 
-    fn start_game(&mut self, ctx: &Context) {
+    fn start_game(&mut self, ctx: &mut Context) {
         self.len = 0;
         self.failed = false;
         self.next_round(ctx);
         self.full_redraw = true;
     }
 
-    fn next_round(&mut self, ctx: &Context) {
-        self.seq[self.len] = ctx.random_range(4) as u8;
+    fn next_round(&mut self, ctx: &mut Context) {
+        self.seq[self.len] = ctx.rng().random_range(0..4);
         self.len += 1;
         self.center_dirty = true;
         self.state = State::Showing {
@@ -182,7 +182,7 @@ impl Simon {
         };
     }
 
-    fn update_input(&mut self, ctx: &Context, idx: usize, idle: u32) {
+    fn update_input(&mut self, ctx: &mut Context, idx: usize, idle: u32) {
         let pressed = PADS.iter().position(|pad| ctx.pressed(pad.button));
         let Some(pad) = pressed else {
             if idle >= INPUT_TIMEOUT {

@@ -145,10 +145,9 @@ impl Pong {
         self.state = State::Serving(SERVE_DELAY);
     }
 
-    fn serve_angle(&mut self, ctx: &Context) {
+    fn serve_angle(&mut self, ctx: &mut Context) {
         // Up to ±0.5 of the speed vertically.
-        let r = ctx.random_range(self.speed as u32 + 1) as i32 - self.speed / 2;
-        self.vy = r;
+        self.vy = ctx.rng().random_range(-self.speed / 2..=self.speed / 2);
     }
 
     /// Bounces the ball off a paddle at `paddle_y`; the further from center, the steeper.
@@ -178,7 +177,7 @@ impl Pong {
         self.cpu_y = self.cpu_y.clamp(0, H - PADDLE_H);
     }
 
-    fn update_ball(&mut self, ctx: &Context) {
+    fn update_ball(&mut self, ctx: &mut Context) {
         let prev_x = self.ball_x / FP;
         self.ball_x += self.vx;
         self.ball_y += self.vy;
@@ -204,7 +203,7 @@ impl Pong {
             self.hit(self.player_y, true);
             // The CPU will misjudge its aim by a random amount, more on fast balls.
             let spread = PADDLE_H / 2 + self.speed / FP * 2;
-            self.cpu_aim_offset = ctx.random_range(2 * spread as u32 + 1) as i32 - spread;
+            self.cpu_aim_offset = ctx.rng().random_range(-spread..=spread);
         }
         if self.vx > 0 && prev_x + BALL <= CPU_X && x + BALL > CPU_X && overlaps(self.cpu_y) {
             self.ball_x = (CPU_X - BALL) * FP;

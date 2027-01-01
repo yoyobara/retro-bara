@@ -188,7 +188,7 @@ impl Stacker {
         GRAVITY[i]
     }
 
-    fn reset(&mut self, ctx: &Context) {
+    fn reset(&mut self, ctx: &mut Context) {
         self.board = [[NONE; W]; H];
         self.hold = None;
         self.hold_used = false;
@@ -204,22 +204,19 @@ impl Stacker {
     }
 
     /// The next kind from a shuffled bag of all seven, so droughts stay short.
-    fn pull(&mut self, ctx: &Context) -> u8 {
+    fn pull(&mut self, ctx: &mut Context) -> u8 {
         if self.bag_pos == KINDS {
             for (i, k) in self.bag.iter_mut().enumerate() {
                 *k = i as u8;
             }
-            for i in (1..KINDS).rev() {
-                let j = ctx.random_range(i as u32 + 1) as usize;
-                self.bag.swap(i, j);
-            }
+            self.bag.shuffle(ctx.rng());
             self.bag_pos = 0;
         }
         self.bag_pos += 1;
         self.bag[self.bag_pos - 1]
     }
 
-    fn take_next(&mut self, ctx: &Context) -> u8 {
+    fn take_next(&mut self, ctx: &mut Context) -> u8 {
         let kind = self.next[0];
         self.next.copy_within(1.., 0);
         let last = self.next.len() - 1;
@@ -285,7 +282,7 @@ impl Stacker {
         }
     }
 
-    fn hard_drop(&mut self, ctx: &Context) {
+    fn hard_drop(&mut self, ctx: &mut Context) {
         let mut rows = 0;
         while self.try_move(0, 1) {
             rows += 1;
@@ -303,7 +300,7 @@ impl Stacker {
         p.y - 1
     }
 
-    fn hold(&mut self, ctx: &Context) {
+    fn hold(&mut self, ctx: &mut Context) {
         if self.hold_used {
             return;
         }
@@ -316,7 +313,7 @@ impl Stacker {
         self.spawn(kind);
     }
 
-    fn lock(&mut self, ctx: &Context) {
+    fn lock(&mut self, ctx: &mut Context) {
         let mut above = true;
         for (x, y) in self.piece.blocks() {
             self.board[y as usize][x as usize] = self.piece.kind + 1;
@@ -364,7 +361,7 @@ impl Stacker {
         self.overlay_dirty = true;
     }
 
-    fn play(&mut self, ctx: &Context) {
+    fn play(&mut self, ctx: &mut Context) {
         if ctx.pressed(Button::Start) {
             self.state = State::Paused;
             self.overlay_dirty = true;

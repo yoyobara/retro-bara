@@ -51,8 +51,7 @@ So count time in frames, not milliseconds: "move every 6 frames", "flash for 15 
 | `ctx.released(Button::A)`   | `true` only on the frame it went up             |
 | `ctx.any_pressed()`         | `true` if any button went down this frame       |
 | `ctx.current_frame()`       | Frames since the game started, a `u64`          |
-| `ctx.random()`              | A random `u32` from the hardware RNG            |
-| `ctx.random_range(n)`       | A random `u32` in `0..n` (0 when `n` is 0)      |
+| `ctx.rng()`                 | The hardware RNG (see Randomness below)         |
 
 Buttons: `Button::Left`, `Up`, `Down`, `Right`, `A`, `B`, `Start`, `Select`.
 `Button::ALL` lists them. Use `pressed` for menus and one-off actions, `held` for
@@ -61,6 +60,24 @@ at once for anything else.
 
 `Context` is only passed to `init` and `update`, not `draw`: decide in `update`, draw the
 result in `draw`.
+
+## Randomness
+
+`ctx.rng()` is the hardware RNG as a [`rand`](https://docs.rs/rand/0.9) `RngCore`, and
+`retro::prelude::*` brings in the `rand` traits, so the usual `rand` 0.9 API works on it:
+
+```rust
+let roll: u8 = ctx.rng().random_range(1..=6);
+let dx = ctx.rng().random_range(-3..=3);
+let coin = ctx.rng().random_bool(0.5);
+let seed: u32 = ctx.rng().random();
+bag.shuffle(ctx.rng());
+let pick = COLORS.choose(ctx.rng()); // None if empty
+```
+
+`random_range` panics on an empty range such as `0..0`. `ctx.rng()` needs `&mut Context`,
+so helpers that use it take `ctx: &mut Context`. `rand` is re-exported as `retro::rand`;
+there is no need to add it to `Cargo.toml`.
 
 ## Drawing: `Gfx`
 
