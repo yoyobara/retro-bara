@@ -153,6 +153,7 @@ impl Launcher {
     fn load_next_cover(&mut self) -> bool {
         let Self {
             buttons,
+            last_poll,
             missed,
             fs,
             carousel,
@@ -165,7 +166,13 @@ impl Launcher {
         let game = &carousel.games[index];
         let cover = carousel.covers.insert(index, carousel.selected);
 
-        let mut poll = || *missed = *missed | buttons.update().pressed;
+        // Called every few milliseconds: skips the polls that come too soon, to keep debouncing.
+        let mut poll = || {
+            if last_poll.elapsed() >= POLL_INTERVAL {
+                *last_poll = Instant::now();
+                *missed = *missed | buttons.update().pressed;
+            }
+        };
         if !games::read_banner(fs, game, cover, &mut poll) {
             let has_icon = games::read_icon(fs, game, icon_buf, &mut poll);
             ui::generate_cover(cover, index, has_icon.then_some(icon_buf.as_slice()));
