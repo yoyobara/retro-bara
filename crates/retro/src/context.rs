@@ -1,20 +1,24 @@
-use board::{Button, ButtonEvents};
+use board::{BoardSdCard, Button, ButtonEvents};
 use esp_hal::rng::Rng;
 use rand::Rng as RandRng;
 
-/// Per-frame state handed to [`crate::Game`]: input, frame counter and randomness.
+use crate::storage::{Assets, Saves, Storage};
+
+/// Per-frame state handed to [`crate::Game`]: input, frame counter, randomness and the SD card.
 pub struct Context {
     frame: u64,
     input: ButtonEvents,
     rng: Rng,
+    storage: Storage,
 }
 
 impl Context {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(sd_card: BoardSdCard, package: &str) -> Self {
         Self {
             frame: 0,
             input: ButtonEvents::default(),
             rng: Rng::default(),
+            storage: Storage::new(sd_card, package),
         }
     }
 
@@ -51,6 +55,16 @@ impl Context {
     /// slices get [`rand::seq::SliceRandom::shuffle`] and [`rand::seq::IndexedRandom::choose`].
     pub fn rng(&mut self) -> &mut impl RandRng {
         &mut self.rng
+    }
+
+    /// The game's read-only files on the SD card, packaged from its `assets/` directory.
+    pub fn assets(&self) -> Assets<'_> {
+        Assets(&self.storage)
+    }
+
+    /// The game's save files on the SD card, kept between boots.
+    pub fn saves(&self) -> Saves<'_> {
+        Saves(&self.storage)
     }
 
     pub(crate) fn set_input(&mut self, input: ButtonEvents) {

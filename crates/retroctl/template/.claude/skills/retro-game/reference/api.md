@@ -52,6 +52,8 @@ So count time in frames, not milliseconds: "move every 6 frames", "flash for 15 
 | `ctx.any_pressed()`         | `true` if any button went down this frame       |
 | `ctx.current_frame()`       | Frames since the game started, a `u64`          |
 | `ctx.rng()`                 | The hardware RNG (see Randomness below)         |
+| `ctx.assets()`              | The game's read-only files (see SD card below)  |
+| `ctx.saves()`               | The game's save files (see SD card below)       |
 
 Buttons: `Button::Left`, `Up`, `Down`, `Right`, `A`, `B`, `Start`, `Select`.
 `Button::ALL` lists them. Use `pressed` for menus and one-off actions, `held` for
@@ -78,6 +80,61 @@ let pick = COLORS.choose(ctx.rng()); // None if empty
 `random_range` panics on an empty range such as `0..0`. `ctx.rng()` needs `&mut Context`,
 so helpers that use it take `ctx: &mut Context`. `rand` is re-exported as `retro::rand`;
 there is no need to add it to `Cargo.toml`.
+
+## SD card: assets and saves
+
+Each game has a directory on the SD card, `GAMES/<ID>/`, where `<ID>` is the package name
+in upper case. Two directories in it are the game's:
+
+- `ASSETS/`: read-only files, packaged from the crate's `assets/` directory. Use it for
+  levels, tile sheets, pictures and other big data instead of `include_bytes!`, which makes
+  `GAME.BIN` bigger and slower to flash.
+- `SAVE/`: files the game writes, kept between boots and when the game is updated.
+
+```rust
+extern crate alloc;
+use alloc::vec::Vec;
+
+const BEST_FILE: &str = "BEST.DAT";
+
+// In init: read what the game needs.
+let level: Vec<u8> = ctx.assets().read("LEVELS/LEVEL1.BIN").unwrap_or_default();
+let mut bytes = [0; 4];
+let best = match ctx.saves().read_into(BEST_FILE, &mut bytes) {
+    Ok(4) => u32::from_le_bytes(bytes),
+    _ => 0, // no save yet, or no card
+};
+
+// In update, when something changed (game over, new best):
+if let Err(e) = ctx.saves().write(BEST_FILE, &best.to_le_bytes()) {
+    warn!("saving: {e}");
+}
+```
+
+| `ctx.assets()` method            | Does                                                         |
+| -------------------------------- | ------------------------------------------------------------ |
+| `read(path)`                     | The whole file as a `Vec<u8>`                                |
+| `read_into(path, &mut buf)`      | The whole file into `buf`, returns its length; `TooLarge` if it doesn't fit |
+| `read_at(path, offset, &mut buf)`| Part of the file from `offset`, returns bytes read (`0` past the end) |
+| `len(path)`                      | The file's length, a `u32`                                   |
+
+`ctx.saves()` has `read`, `read_into` and `len` too, plus `write(name, &data)`, which
+replaces the file (creating it and `SAVE/` if needed), and `remove(name)`.
+
+- Every name is a FAT 8.3 name: 1-8 characters of `A-Z`, `0-9`, `_` or `-`, optionally a
+  `.` and 1-3 more. Case doesn't matter. Asset paths may have directories (`LEVELS/A.BIN`);
+  save names can't.
+- Errors are `StorageError` (in the prelude): `NoCard`, `NotFound`, `InvalidName`,
+  `TooLarge`, `Full` and `Io`. It implements `Display`. A game should still run without a
+  card or a save file, with defaults.
+- Every call goes to the card and blocks for milliseconds, longer for big files. Load assets
+  in `init` or between levels and save on events, never every frame.
+- A save is written in place, so a power cut in the middle of writing it can corrupt it.
+  Check what comes back (its length, a version byte) before trusting it.
+- The format of each file is the game's choice. Pictures are quickest to draw as raw RGB565
+  big-endian pixels, the format `ICON.RAW` uses (`ffmpeg -i in.png -f rawvideo -pix_fmt
+  rgb565be OUT.RAW`), drawn with `gfx.fill_contiguous` and `Rgb565::from(RawU16::new(..))` (`RawU16` is in
+  `retro::embedded_graphics::pixelcolor::raw`).
 
 ## Drawing: `Gfx`
 
@@ -221,5 +278,5 @@ Start + Select combo stops working too: the user has to reset the console.
 
 ## What's not there
 
-`retro` has no sound, no SD card or file access, and no save data. Don't use
-`esp_hal` or the board's hardware directly: `retro` owns it.
+`retro` has no sound. Don't use `esp_hal` or the board's hardware directly: `retro` owns
+it, the SD card included, so go through `ctx.assets()` and `ctx.saves()`.

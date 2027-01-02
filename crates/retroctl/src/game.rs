@@ -31,6 +31,7 @@ pub struct RetroMetadata {
     pub description: Option<String>,
     pub icon: Option<PathBuf>,
     pub banner: Option<PathBuf>,
+    pub assets: Option<PathBuf>,
 }
 
 impl Game {
@@ -122,6 +123,15 @@ impl Game {
 
     pub fn banner_path(&self) -> Option<PathBuf> {
         self.retro.banner.as_ref().map(|b| self.dir.join(b))
+    }
+
+    /// The directory packaged as `ASSETS/`: `assets` if it's set, otherwise `assets/` if the
+    /// crate has one.
+    pub fn assets_path(&self) -> Option<PathBuf> {
+        match &self.retro.assets {
+            Some(assets) => Some(self.dir.join(assets)),
+            None => Some(self.dir.join("assets")).filter(|dir| dir.is_dir()),
+        }
     }
 
     pub fn elf(&self, release: bool) -> PathBuf {

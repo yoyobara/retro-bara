@@ -66,8 +66,10 @@ If the build fails because the `esp` toolchain is missing, tell the user to run
 - No `std`. Use `core`, and `alloc` if the game needs a heap.
 - Holding Start + Select for a second always exits to the launcher. Don't give that
   combination any other meaning.
-- `retro` has no sound, no file access and no saves. Don't invent APIs for them; tell the
-  user what's missing instead.
+- `retro` has no sound. Don't invent an API for it; tell the user it's missing instead.
+- Big data (levels, tile sheets, pictures) goes in `assets/` and is read with
+  `ctx.assets()`, rather than `include_bytes!`. Names there must be 8.3 names like
+  `LEVEL1.BIN`. Save data goes through `ctx.saves()`. See "SD card" in the API reference.
 
 ## Art
 

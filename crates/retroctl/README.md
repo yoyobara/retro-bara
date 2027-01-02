@@ -54,7 +54,7 @@ or `--retro-git <url>` to use a fork.
 | `retroctl build`                 | Runs `cargo build --release` (`--debug` builds the debug profile instead)     |
 | `retroctl run [-- args]`         | Builds the game, flashes it to the console's game slot (`ota_0`) and opens the monitor |
 | `retroctl flash <elf> [args]`    | Flashes an already built ELF; this is the cargo runner in new projects       |
-| `retroctl package`               | Writes `dist/GAMES/<ID>/{GAME.TOM,GAME.BIN,ICON.RAW}`, plus `BANNER.RAW` if the game has a banner (change the output folder with `-o`) |
+| `retroctl package`               | Writes `dist/GAMES/<ID>/{GAME.TOM,GAME.BIN,ICON.RAW}`, plus `BANNER.RAW` if the game has a banner and `ASSETS/` if it has assets (change the output folder with `-o`) |
 | `retroctl deploy <card>`         | Packages the game, copies it to `<card>/GAMES/<ID>/`, then checks it          |
 | `retroctl check [path]`          | Checks a card, a `dist/` folder or one game folder against the launcher's rules |
 
@@ -63,8 +63,8 @@ or `--retro-git <url>` to use a fork.
 Flashing writes the game to `ota_0` and selects it in `otadata`, so the console starts it
 right away. It also refreshes the bootloader and partition table, but the launcher in
 `factory` stays installed: hold **Start + Select** to return to it.
-`deploy` only overwrites the files `package` writes, so a game's `SAVE.DAT` and any
-other files it keeps on the card are left alone.
+`deploy` only overwrites the files `package` writes and replaces `ASSETS/`, so a game's
+`SAVE/` directory and any other files on the card are left alone.
 
 ## Game metadata
 
@@ -82,7 +82,12 @@ author = "Someone"                               # max 24 (default: first of pac
 description = "Eat apples, don't eat yourself."  # max 128 (default: package.description)
 icon = "icon.png"                                # a PNG, scaled to 64x64 if needed
 banner = "banner.png"                            # optional PNG, scaled to 160x120 if needed
+assets = "assets"                                # optional, this is the default if it exists
 ```
+
+Everything in the assets directory is packaged into `ASSETS/`, for the game to read with
+`ctx.assets()`. Names are upper-cased and must then be FAT 8.3 names (`LEVEL1.BIN`,
+`levels/map.dat`); packaging stops at one that isn't. Hidden files are left out.
 
 With no `icon`, packaging generates a placeholder tile with the first letter of the name. A `banner` is shown in
 the launcher's menu instead of the icon; without one the menu shows a cartridge with the

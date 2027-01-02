@@ -1,14 +1,17 @@
 #![no_std]
 
+extern crate alloc;
+
 mod context;
 mod gfx;
+pub mod storage;
 mod system;
 pub mod text;
 
 // Linked here so games get a panic handler without depending on it themselves.
 use esp_backtrace as _;
 
-pub use crate::{context::Context, gfx::Gfx};
+pub use crate::{context::Context, gfx::Gfx, storage::StorageError};
 pub use board::Button;
 pub use embedded_graphics;
 /// Logging to the serial monitor. The level is set by `ESP_LOG` when the game is built.
@@ -17,7 +20,7 @@ pub use log;
 pub use rand;
 
 pub mod prelude {
-    pub use crate::{Button, Context, Game, Gfx, text::StrBuf};
+    pub use crate::{Button, Context, Game, Gfx, StorageError, text::StrBuf};
     pub use core::fmt::Write as _;
     pub use embedded_graphics::pixelcolor::Rgb565;
     pub use embedded_graphics::prelude::*;
@@ -39,8 +42,9 @@ pub mod __private {
     use crate::Context;
     use board::ButtonEvents;
 
-    pub fn new_context() -> Context {
-        Context::new()
+    /// `package` is the game's package name: its directory on the SD card, upper-cased.
+    pub fn new_context(sd_card: board::BoardSdCard, package: &str) -> Context {
+        Context::new(sd_card, package)
     }
 
     /// Call before `Game::update`: hands the game this frame's input.
@@ -94,14 +98,14 @@ macro_rules! retro_game {
                 let $crate::__private::board::Board {
                     mut buttons,
                     screen,
-                    // Kept alive (not dropped) for the whole run.
-                    sd_card: _sd_card,
+                    sd_card,
                     mut flash,
                     psram,
                 } = $crate::__private::board::Board::new(peripherals);
                 $crate::__private::add_psram_to_heap(psram);
 
-                let mut context = $crate::__private::new_context();
+                let mut context =
+                    $crate::__private::new_context(sd_card, ::core::env!("CARGO_PKG_NAME"));
                 let mut game = <super::__RetroGame as Game>::init(&mut context);
                 let mut gfx = Gfx::new(screen);
 

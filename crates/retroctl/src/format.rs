@@ -27,6 +27,8 @@ pub const BIN_FILE: &str = "GAME.BIN";
 pub const ICON_FILE: &str = "ICON.RAW";
 /// Optional, unlike the others.
 pub const BANNER_FILE: &str = "BANNER.RAW";
+/// The game's read-only files, copied from its `assets` directory.
+pub const ASSETS_DIR: &str = "ASSETS";
 
 /// The fields of `GAME.TOM`, minus `format` and `sha256`.
 #[derive(Debug, Clone)]
@@ -98,13 +100,31 @@ pub fn check_id(id: &str) -> Result<()> {
     if id.is_empty() || id.len() > MAX_ID_LEN {
         bail!("game id `{id}` must be 1-{MAX_ID_LEN} characters (FAT 8.3 name)");
     }
-    if !id
-        .bytes()
-        .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
-    {
+    if !id.bytes().all(is_name_byte) {
         bail!("game id `{id}` may only contain A-Z, 0-9, `_` and `-`");
     }
     Ok(())
+}
+
+/// Checks the name of a file or directory in `ASSETS/`: an upper-case FAT 8.3 name, so that
+/// embedded-sdmmc, which ignores long names, finds it.
+pub fn check_asset_name(name: &str) -> Result<()> {
+    let (base, ext) = name.split_once('.').unwrap_or((name, ""));
+    let fits = (1..=8).contains(&base.len())
+        && ext.len() <= 3
+        && !name.ends_with('.')
+        && base.bytes().chain(ext.bytes()).all(is_name_byte);
+    if !fits {
+        bail!(
+            "asset `{name}` must be a FAT 8.3 name: 1-8 characters, optionally `.` and 1-3 \
+             more, of A-Z, 0-9, `_` and `-`"
+        );
+    }
+    Ok(())
+}
+
+fn is_name_byte(b: u8) -> bool {
+    b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_' || b == b'-'
 }
 
 /// The card id of a game package: its name, upper-cased.
@@ -172,5 +192,25 @@ mod tests {
         assert!(id_for_package("toolonggame").is_err());
         assert!(check_id("snake").is_err());
         assert!(check_id("").is_err());
+    }
+
+    #[test]
+    fn asset_names_are_8_3() {
+        for ok in ["A", "LEVEL1.BIN", "TILES", "12345678.123", "MY-MAP_2.T"] {
+            assert!(check_asset_name(ok).is_ok(), "{ok}");
+        }
+        for bad in [
+            "",
+            ".BIN",
+            "LEVEL1.",
+            "level1.bin",
+            "TOOLONGNAME",
+            "A.BINX",
+            "A.B.C",
+            "A B",
+            "É",
+        ] {
+            assert!(check_asset_name(bad).is_err(), "{bad}");
+        }
     }
 }

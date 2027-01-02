@@ -190,7 +190,7 @@ impl Snake {
         let (dx, dy) = self.dir.delta();
         let (nx, ny) = (head.0 as i32 + dx, head.1 as i32 + dy);
         if !(0..COLS).contains(&nx) || !(0..ROWS).contains(&ny) {
-            self.game_over();
+            self.game_over(ctx);
             return;
         }
         let next = (nx as u8, ny as u8);
@@ -205,7 +205,7 @@ impl Snake {
             self.erase = Some(tail);
         }
         if self.occupied[index(next)] {
-            self.game_over();
+            self.game_over(ctx);
             return;
         }
 
@@ -220,13 +220,18 @@ impl Snake {
             self.hud_dirty = true;
             if !self.place_food(ctx) {
                 self.won = true;
-                self.game_over();
+                self.game_over(ctx);
             }
         }
     }
 
-    fn game_over(&mut self) {
-        self.best = self.best.max(self.score);
+    fn game_over(&mut self, ctx: &Context) {
+        if self.score > self.best {
+            self.best = self.score;
+            if let Err(e) = ctx.saves().write(BEST_FILE, &self.best.to_le_bytes()) {
+                warn!("saving the best score: {e}");
+            }
+        }
         self.state = State::Over;
         self.hud_dirty = true;
     }
@@ -327,8 +332,28 @@ fn centered(gfx: &mut Gfx, text: &str, y: i32, style: MonoTextStyle<'_, Rgb565>)
         .ok();
 }
 
+/// Save file holding the best score, a little-endian `u32`.
+const BEST_FILE: &str = "BEST.DAT";
+
+/// 0 if there's no saved best score yet, or it can't be read.
+fn load_best(ctx: &Context) -> u32 {
+    let mut bytes = [0; 4];
+    match ctx.saves().read_into(BEST_FILE, &mut bytes) {
+        Ok(4) => u32::from_le_bytes(bytes),
+        Ok(len) => {
+            warn!("{BEST_FILE} is {len} bytes, not 4");
+            0
+        }
+        Err(StorageError::NotFound) => 0,
+        Err(e) => {
+            warn!("loading the best score: {e}");
+            0
+        }
+    }
+}
+
 impl Game for Snake {
-    fn init(_ctx: &mut Context) -> Self {
+    fn init(ctx: &mut Context) -> Self {
         Self {
             state: State::Title,
             body: [(0, 0); CELLS],
@@ -340,7 +365,7 @@ impl Game for Snake {
             turn_count: 0,
             food: (0, 0),
             score: 0,
-            best: 0,
+            best: load_best(ctx),
             timer: 0,
             won: false,
             full_redraw: true,

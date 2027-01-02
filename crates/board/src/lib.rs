@@ -7,7 +7,7 @@ mod screen;
 
 use core::cell::RefCell;
 
-use embedded_sdmmc::{SdCard, SdCardError};
+use embedded_sdmmc::{SdCard, SdCardError, TimeSource, Timestamp, VolumeManager};
 use esp_hal::Blocking;
 use esp_hal::delay::Delay;
 use esp_hal::dma_tx_buffer;
@@ -26,6 +26,24 @@ use bus::{Bus, PIXEL_BUFFER_LEN, ScreenInterface, SharedBus};
 
 pub type BoardScreen = Screen;
 pub type BoardSdCard = SdCard<SdDevice, Delay>;
+/// The SD card's FAT file system.
+pub type BoardFs = VolumeManager<BoardSdCard, NoClock>;
+
+/// No RTC on the board: every timestamp is the FAT epoch.
+pub struct NoClock;
+
+impl TimeSource for NoClock {
+    fn get_timestamp(&self) -> Timestamp {
+        Timestamp {
+            year_since_1970: 10, // 1980, the earliest FAT date
+            zero_indexed_month: 0,
+            zero_indexed_day: 0,
+            hours: 0,
+            minutes: 0,
+            seconds: 0,
+        }
+    }
+}
 
 pub struct Board {
     pub buttons: Buttons,

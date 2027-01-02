@@ -19,7 +19,13 @@ Every game lives in its own directory under `GAMES/` in the card's root:
     │   ├── GAME.TOM
     │   ├── GAME.BIN
     │   ├── ICON.RAW
-    │   └── BANNER.RAW
+    │   ├── BANNER.RAW
+    │   ├── ASSETS/
+    │   │   ├── TILES.RAW
+    │   │   └── LEVELS/
+    │   │       └── LEVEL1.BIN
+    │   └── SAVE/
+    │       └── BEST.DAT
     └── TETRIS/
         ├── GAME.TOM
         ├── GAME.BIN
@@ -50,8 +56,33 @@ A game directory holds the files below. A directory missing a required one is sk
 | `BANNER.RAW` | no       | 160×120 cover picture, in the same format as the icon |
 
 Any other files in the directory are ignored by the launcher, and `retroctl deploy` leaves
-them alone. They are meant for the game itself (save data, levels, assets), although `retro`
-doesn't give games access to the card yet.
+them alone, except for [`ASSETS/`](#assets--read-only-game-files) which it replaces. Two
+directories in it belong to the game itself, and the launcher ignores them too.
+
+## `ASSETS/` — read-only game files
+
+Optional. Files the game reads with `ctx.assets()`, so they don't have to be compiled in
+with `include_bytes!`: levels, tile sheets, pictures, music. It may have subdirectories.
+
+- Every file and directory name in it is an upper-case **8.3 name**, like the game's id:
+  1–8 characters of `A–Z`, `0–9`, `_` or `-`, optionally followed by `.` and 1–3 more.
+- `retroctl package` copies it from the game crate's `assets/` directory (or the one set by
+  `assets` in the metadata, see [Packaging](#packaging)), upper-casing names and leaving out
+  hidden files. `retroctl deploy` replaces `ASSETS/` on the card with it, so files deleted
+  from the crate are deleted from the card too.
+- The format of each file is up to the game. A picture to draw with `Gfx` is fastest as raw
+  RGB565 big-endian pixels, like `ICON.RAW`.
+
+## `SAVE/` — save data
+
+Created by the game, with `ctx.saves()`, the first time it saves something. It holds flat
+files named like assets (no subdirectories), in a format of the game's choosing. Nothing
+else writes to it: `retroctl` never touches it, so saves survive new versions of the game.
+Deleting it resets the game's saves.
+
+Because the game's directory is its id, a game finds these two directories under
+`GAMES/<its package name, upper-cased>/`. A game copied to a directory with another name
+doesn't see them.
 
 ## `GAME.TOM` — metadata
 
@@ -195,9 +226,10 @@ author = "Yotam Barak"        # default: the first of the package's authors
 description = "Eat apples..." # default: the package description
 icon = "icon.png"             # default: a generated placeholder with the name's first letter
 banner = "banner.png"         # default: no banner
+assets = "assets"             # default: `assets/` if the crate has one, otherwise none
 ```
 
-The image paths are relative to the crate. `retroctl` reads PNGs and scales them (nearest
+The image and assets paths are relative to the crate. `retroctl` reads PNGs and scales them (nearest
 neighbour) if they aren't the right size. `retroctl new` generates an `icon.png` with the first
 letter of the game's name and a `banner.png` with all of it, both in a colour picked from its
 id, for you to replace. A game with no `icon` gets the same generated icon when packaged.
@@ -224,3 +256,4 @@ Before copying a game to the card, check that:
 - [ ] `sha256` in `GAME.TOM` matches `sha256sum GAME.BIN`.
 - [ ] `ICON.RAW` is exactly 8 192 bytes.
 - [ ] `BANNER.RAW`, if there is one, is exactly 38 400 bytes.
+- [ ] Every name in `ASSETS/`, if there is one, is an upper-case 8.3 name.
