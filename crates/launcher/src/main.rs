@@ -18,7 +18,7 @@ use esp_hal::clock::CpuClock;
 use esp_hal::time::{Duration, Instant};
 use log::{error, info};
 
-use crate::games::{Fs, FsError, Game, ICON_LEN, NoClock};
+use crate::games::{Fs, FsError, Game, ICON_LEN};
 use crate::ui::{Covers, Home, Notice, SCROLL_PER_GAME, Ui};
 
 esp_app_desc!();
@@ -65,7 +65,7 @@ fn main() -> ! {
     let board::Board {
         buttons,
         screen,
-        sd_card,
+        fs,
         flash,
         psram: _,
     } = board::Board::new(peripherals);
@@ -76,7 +76,7 @@ fn main() -> ! {
         missed: ButtonState::NONE,
         ui: Ui::new(screen),
         flash,
-        fs: Fs::new(sd_card, NoClock),
+        fs,
         carousel: Carousel {
             games: Vec::new(),
             covers: Covers::new(),
@@ -124,9 +124,7 @@ impl Launcher {
     fn load_games(&mut self) {
         loop {
             self.ui.show_splash();
-            let scanned = self
-                .fs
-                .device(|sd_card| board::mount_sd_card(sd_card))
+            let scanned = board::mount_sd_card(&self.fs)
                 .map_err(FsError::DeviceError)
                 .and_then(|_| games::scan(&self.fs));
             let notice = match scanned {

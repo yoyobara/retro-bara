@@ -43,8 +43,8 @@ pub mod __private {
     use board::ButtonEvents;
 
     /// `package` is the game's package name: its directory on the SD card, upper-cased.
-    pub fn new_context(sd_card: board::BoardSdCard, package: &str) -> Context {
-        Context::new(sd_card, package)
+    pub fn new_context(fs: board::BoardFs, package: &str) -> Context {
+        Context::new(fs, package)
     }
 
     /// Call before `Game::update`: hands the game this frame's input.
@@ -98,14 +98,14 @@ macro_rules! retro_game {
                 let $crate::__private::board::Board {
                     mut buttons,
                     screen,
-                    sd_card,
+                    fs,
                     mut flash,
                     psram,
                 } = $crate::__private::board::Board::new(peripherals);
                 $crate::__private::add_psram_to_heap(psram);
 
                 let mut context =
-                    $crate::__private::new_context(sd_card, ::core::env!("CARGO_PKG_NAME"));
+                    $crate::__private::new_context(fs, ::core::env!("CARGO_PKG_NAME"));
                 let mut game = <super::__RetroGame as Game>::init(&mut context);
                 let mut gfx = Gfx::new(screen);
 

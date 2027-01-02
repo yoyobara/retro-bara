@@ -1,4 +1,4 @@
-use board::{BoardSdCard, Button, ButtonEvents};
+use board::{BoardFs, Button, ButtonEvents};
 use esp_hal::rng::Rng;
 use rand::Rng as RandRng;
 
@@ -13,12 +13,12 @@ pub struct Context {
 }
 
 impl Context {
-    pub(crate) fn new(sd_card: BoardSdCard, package: &str) -> Self {
+    pub(crate) fn new(fs: BoardFs, package: &str) -> Self {
         Self {
             frame: 0,
             input: ButtonEvents::default(),
             rng: Rng::default(),
-            storage: Storage::new(sd_card, package),
+            storage: Storage::new(fs, package),
         }
     }
 

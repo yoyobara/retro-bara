@@ -5,17 +5,13 @@ use alloc::vec::Vec;
 use core::cell::Cell;
 use core::fmt;
 
-use board::{BoardFs, BoardSdCard, NoClock};
-use embedded_sdmmc::{Directory, File, Mode, SdCardError, ShortFileName, VolumeIdx};
+use board::{BoardDir as Dir, BoardFile as FsFile, BoardFs, BoardFsError as FsError};
+use embedded_sdmmc::{Mode, ShortFileName, VolumeIdx};
 use log::{error, info, warn};
 
 const GAMES_DIR: &str = "GAMES";
 const ASSETS_DIR: &str = "ASSETS";
 const SAVE_DIR: &str = "SAVE";
-
-type Dir<'a> = Directory<'a, BoardSdCard, NoClock, 4, 4, 1>;
-type FsFile<'a> = File<'a, BoardSdCard, NoClock, 4, 4, 1>;
-type FsError = embedded_sdmmc::Error<SdCardError>;
 
 /// Why an [`Assets`] or [`Saves`] call failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -90,7 +86,7 @@ pub(crate) struct Storage {
 
 impl Storage {
     /// `package` is the game's package name, whose upper-cased form is its directory on the card.
-    pub(crate) fn new(sd_card: BoardSdCard, package: &str) -> Self {
+    pub(crate) fn new(fs: BoardFs, package: &str) -> Self {
         let id = ShortFileName::create_from_str(package)
             .ok()
             .filter(|id| id.extension().is_empty());
@@ -98,7 +94,7 @@ impl Storage {
             error!("package name `{package}` isn't a valid game id, the SD card is unusable");
         }
         Self {
-            fs: BoardFs::new(sd_card, NoClock),
+            fs,
             id,
             mounted: Cell::new(false),
         }
@@ -106,7 +102,7 @@ impl Storage {
 
     fn mount(&self) -> Result<(), StorageError> {
         if !self.mounted.get() {
-            if let Err(e) = self.fs.device(|card| board::mount_sd_card(card)) {
+            if let Err(e) = board::mount_sd_card(&self.fs) {
                 warn!("SD card: {e:?}");
                 return Err(StorageError::NoCard);
             }

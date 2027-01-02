@@ -3,8 +3,7 @@
 use alloc::vec::Vec;
 use core::ops::ControlFlow;
 
-pub use board::NoClock;
-use embedded_sdmmc::{Directory, File, Mode, SdCardError, ShortFileName, VolumeIdx};
+use embedded_sdmmc::{Mode, ShortFileName, VolumeIdx};
 use log::{info, warn};
 
 use crate::meta::{self, GameMeta};
@@ -25,10 +24,9 @@ const BANNER_FILE: &str = "BANNER.RAW";
 /// How much of an image is read between two calls of its `on_chunk` callback.
 const IMAGE_CHUNK_LEN: usize = 4096;
 
-pub type Fs = board::BoardFs;
-pub type FsError = embedded_sdmmc::Error<SdCardError>;
-pub type GameDir<'a> = Directory<'a, board::BoardSdCard, NoClock, 4, 4, 1>;
-pub type GameFile<'a> = File<'a, board::BoardSdCard, NoClock, 4, 4, 1>;
+pub use board::{
+    BoardDir as GameDir, BoardFile as GameFile, BoardFs as Fs, BoardFsError as FsError,
+};
 
 pub struct Game {
     pub id: ShortFileName,
