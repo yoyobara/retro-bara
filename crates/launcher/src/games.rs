@@ -3,10 +3,7 @@
 use alloc::vec::Vec;
 use core::ops::ControlFlow;
 
-use embedded_sdmmc::{
-    Directory, File, Mode, SdCardError, ShortFileName, TimeSource, Timestamp, VolumeIdx,
-    VolumeManager,
-};
+use embedded_sdmmc::{Mode, ShortFileName, VolumeIdx};
 use log::{info, warn};
 
 use crate::meta::{self, GameMeta};
@@ -27,26 +24,9 @@ const BANNER_FILE: &str = "BANNER.RAW";
 /// How much of an image is read between two calls of its `on_chunk` callback.
 const IMAGE_CHUNK_LEN: usize = 4096;
 
-pub type Fs = VolumeManager<board::BoardSdCard, NoClock>;
-pub type FsError = embedded_sdmmc::Error<SdCardError>;
-pub type GameDir<'a> = Directory<'a, board::BoardSdCard, NoClock, 4, 4, 1>;
-pub type GameFile<'a> = File<'a, board::BoardSdCard, NoClock, 4, 4, 1>;
-
-/// No RTC on the board: every timestamp is the FAT epoch.
-pub struct NoClock;
-
-impl TimeSource for NoClock {
-    fn get_timestamp(&self) -> Timestamp {
-        Timestamp {
-            year_since_1970: 10, // 1980, the earliest FAT date
-            zero_indexed_month: 0,
-            zero_indexed_day: 0,
-            hours: 0,
-            minutes: 0,
-            seconds: 0,
-        }
-    }
-}
+pub use board::{
+    BoardDir as GameDir, BoardFile as GameFile, BoardFs as Fs, BoardFsError as FsError,
+};
 
 pub struct Game {
     pub id: ShortFileName,

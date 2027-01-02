@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds a game and lays it out for the SD card, see GAME_FORMAT.md.
 # Usage: scripts/package.sh <game-package>
-# Output: dist/GAMES/<ID>/{GAME.BIN,GAME.TOM,ICON.RAW} and BANNER.RAW if there's a banner, ready to copy to the card's root.
+# Output: dist/GAMES/<ID>/{GAME.BIN,GAME.TOM,ICON.RAW}, plus BANNER.RAW if there's a banner and ASSETS/ if there are assets,
+# ready to copy to the card's root.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -27,6 +28,7 @@ author="$(field .metadata.retro.author)"
 description="$(field .metadata.retro.description)"
 icon="$(field .metadata.retro.icon)"
 banner="$(field .metadata.retro.banner)"
+assets="$(field .metadata.retro.assets)"
 manifest_dir="$(dirname "$(field .manifest_path)")"
 
 id="${pkg^^}"
@@ -76,6 +78,28 @@ if [[ -n "$banner" ]]; then
     ffmpeg -loglevel error -y -i "$manifest_dir/$banner" -vf scale=160:120:flags=neighbor \
         -f rawvideo -pix_fmt rgb565be "$out/BANNER.RAW"
     (( $(stat -c %s "$out/BANNER.RAW") == 38400 )) || die "BANNER.RAW is not 38400 bytes"
+fi
+
+# ASSETS/: the assets directory with names upper-cased, minus hidden files.
+[[ -z "$assets" && -d "$manifest_dir/assets" ]] && assets=assets
+if [[ -n "$assets" ]]; then
+    src="$manifest_dir/$assets"
+    [[ -d "$src" ]] || die "assets directory $src doesn't exist"
+    mkdir -p "$out/ASSETS"
+    while IFS= read -r -d '' rel; do
+        upper="${rel^^}"
+        IFS=/ read -ra parts <<<"$upper"
+        for part in "${parts[@]}"; do
+            [[ "$part" =~ ^[A-Z0-9_-]{1,8}(\.[A-Z0-9_-]{1,3})?$ ]] ||
+                die "asset $rel: '$part' is not a FAT 8.3 name (A-Z, 0-9, _ and -)"
+        done
+        if [[ -d "$src/$rel" ]]; then
+            mkdir -p "$out/ASSETS/$upper"
+        else
+            [[ -e "$out/ASSETS/$upper" ]] && die "two assets would both be ASSETS/$upper"
+            cp "$src/$rel" "$out/ASSETS/$upper"
+        fi
+    done < <(cd "$src" && find -L . -mindepth 1 -name '.*' -prune -o -printf '%P\0')
 fi
 
 echo "Packaged $name $version -> ${out#"$root"/}"

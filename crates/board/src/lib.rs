@@ -7,7 +7,7 @@ mod screen;
 
 use core::cell::RefCell;
 
-use embedded_sdmmc::{SdCard, SdCardError};
+use embedded_sdmmc::{Directory, File, SdCard, SdCardError, TimeSource, Timestamp, VolumeManager};
 use esp_hal::Blocking;
 use esp_hal::delay::Delay;
 use esp_hal::dma_tx_buffer;
@@ -27,10 +27,42 @@ use bus::{Bus, PIXEL_BUFFER_LEN, ScreenInterface, SharedBus};
 pub type BoardScreen = Screen;
 pub type BoardSdCard = SdCard<SdDevice, Delay>;
 
+/// How many directories, files and volumes [`BoardFs`] can have open at once. embedded-sdmmc has
+/// no heap, so these size its tables.
+const MAX_DIRS: usize = 4;
+const MAX_FILES: usize = 4;
+const MAX_VOLUMES: usize = 1;
+
+/// The SD card's FAT file system. Mount it with [`mount_sd_card`] before use.
+pub type BoardFs = VolumeManager<BoardSdCard, NoClock, MAX_DIRS, MAX_FILES, MAX_VOLUMES>;
+/// A directory open in [`BoardFs`].
+pub type BoardDir<'a> = Directory<'a, BoardSdCard, NoClock, MAX_DIRS, MAX_FILES, MAX_VOLUMES>;
+/// A file open in [`BoardFs`].
+pub type BoardFile<'a> = File<'a, BoardSdCard, NoClock, MAX_DIRS, MAX_FILES, MAX_VOLUMES>;
+pub type BoardFsError = embedded_sdmmc::Error<SdCardError>;
+
+/// No RTC on the board: every timestamp is the FAT epoch. Only public because it's part of
+/// [`BoardFs`]'s type.
+pub struct NoClock;
+
+impl TimeSource for NoClock {
+    fn get_timestamp(&self) -> Timestamp {
+        Timestamp {
+            year_since_1970: 10, // 1980, the earliest FAT date
+            zero_indexed_month: 0,
+            zero_indexed_day: 0,
+            hours: 0,
+            minutes: 0,
+            seconds: 0,
+        }
+    }
+}
+
 pub struct Board {
     pub buttons: Buttons,
     pub screen: BoardScreen,
-    pub sd_card: BoardSdCard,
+    /// The SD card's file system, not mounted yet: see [`mount_sd_card`].
+    pub fs: BoardFs,
     pub flash: Flash<'static, Blocking>,
     /// The module's 8 MB of octal PSRAM, not set up yet. `retro` adds it to games' heap.
     pub psram: PSRAM<'static>,
@@ -85,7 +117,7 @@ impl Board {
         static SPI_BUS: StaticCell<RefCell<Bus>> = StaticCell::new();
         let bus = SPI_BUS.init(RefCell::new(Bus::new(spi, buffers, screen_cs)));
 
-        let sd_card = init_sd_card(bus, sd_cs);
+        let fs = BoardFs::new(init_sd_card(bus, sd_cs), NoClock);
         let screen = init_screen(bus, peripherals.GPIO8, peripherals.GPIO9);
         let flash =
             Flash::new(peripherals.FLASH, flash::Config::default()).expect("unknown flash chip");
@@ -96,7 +128,7 @@ impl Board {
         Self {
             buttons,
             screen,
-            sd_card,
+            fs,
             flash,
             psram,
         }
@@ -116,7 +148,13 @@ fn init_sd_card(bus: SharedBus, cs: Output<'static>) -> BoardSdCard {
 
 /// Initializes the SD card from scratch, so it can also be one inserted or swapped since. Returns
 /// its size in bytes. Fails quickly when there's no card.
-pub fn mount_sd_card(sd_card: &BoardSdCard) -> Result<u64, SdCardError> {
+///
+/// Call with no files or directories open, since the card may not be the one they're on.
+pub fn mount_sd_card(fs: &BoardFs) -> Result<u64, SdCardError> {
+    fs.device(|sd_card| reinit_sd_card(sd_card))
+}
+
+fn reinit_sd_card(sd_card: &BoardSdCard) -> Result<u64, SdCardError> {
     sd_card.mark_card_uninit();
     sd_card.spi(SdDevice::slow_down);
     if !sd_card.spi(SdDevice::reset) {

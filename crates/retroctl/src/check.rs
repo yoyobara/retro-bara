@@ -6,8 +6,8 @@ use std::path::Path;
 use anyhow::{Context, Result, bail};
 
 use crate::format::{
-    self, BANNER_FILE, BANNER_LEN, BIN_FILE, FORMAT_VERSION, GAMES_DIR, ICON_FILE, ICON_LEN,
-    IMAGE_MAGIC, MAX_BIN_LEN, MAX_TOM_LEN, META_FILE, Meta,
+    self, ASSETS_DIR, BANNER_FILE, BANNER_LEN, BIN_FILE, FORMAT_VERSION, GAMES_DIR, ICON_FILE,
+    ICON_LEN, IMAGE_MAGIC, MAX_BIN_LEN, MAX_TOM_LEN, META_FILE, Meta,
 };
 
 #[derive(Default)]
@@ -129,7 +129,32 @@ pub fn check_game(dir: &Path) -> Report {
         ));
     }
 
+    let assets = dir.join(ASSETS_DIR);
+    if assets.is_dir() {
+        check_assets(&assets, &mut report);
+    }
+
     report
+}
+
+/// Every name in `ASSETS/` must be one the game can open.
+fn check_assets(dir: &Path, report: &mut Report) {
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) => {
+            report.errors.push(format!("{}: {e}", dir.display()));
+            return;
+        }
+    };
+    for entry in entries.filter_map(|e| e.ok()) {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if let Err(e) = format::check_asset_name(&name) {
+            report.errors.push(format!("{}: {e}", path.display()));
+        } else if entry.file_type().is_ok_and(|t| t.is_dir()) {
+            check_assets(&path, report);
+        }
+    }
 }
 
 /// Parses `GAME.TOM` with the launcher's rules; returns its sha256 if that field is valid.
